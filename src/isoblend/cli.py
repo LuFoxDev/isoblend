@@ -1,4 +1,4 @@
-"""Command line: isoblend inspect <file> | isoblend check <config.json>."""
+"""Command line: isoblend inspect <file> | check <config.json> | render <config.json> | blender."""
 
 from __future__ import annotations
 
@@ -50,6 +50,40 @@ def _check(args) -> int:
     return 0
 
 
+def _render(args) -> int:
+    from isoblend.config import load_config
+    from isoblend.render import RenderError, render
+
+    if (args.config is None) == (args.resume is None):
+        print("render: give a config file or --resume RUN_FOLDER")
+        return 2
+    try:
+        cfg = None if args.resume else load_config(args.config)
+        if cfg is not None and args.output:
+            cfg.output.dir = args.output
+        out = render(cfg, resume=args.resume, blender=args.blender, quick=args.quick, verbose=args.verbose)
+    except (RenderError, FileNotFoundError) as exc:
+        print(f"[isoblend] error: {exc}")
+        return 1
+    print(f"[isoblend] done: {out}")
+    return 0
+
+
+def _blender(args) -> int:
+    from isoblend.blender_launch import blender_version, candidates, find_blender
+
+    try:
+        exe = find_blender(args.blender)
+    except FileNotFoundError as exc:
+        print(exc)
+        return 1
+    print(f"using    : {exe}  (Blender {blender_version(exe)})")
+    others = [c for c in candidates() if c != exe]
+    if others:
+        print("also found: " + "\n            ".join(others))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="isoblend", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -64,9 +98,18 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--frame", type=int, default=0)
     p.set_defaults(func=_check)
 
-    p = sub.add_parser("render", help="render with Blender (not implemented yet: roadmap phase 2)")
-    p.add_argument("config")
-    p.set_defaults(func=lambda a: (print("render is not implemented yet (roadmap phase 2)"), 2)[1])
+    p = sub.add_parser("render", help="render images / a video with Blender")
+    p.add_argument("config", nargs="?")
+    p.add_argument("--resume", metavar="RUN_FOLDER", help="render the frames missing in an earlier run")
+    p.add_argument("--quick", action="store_true", help="16 samples, half resolution, at most 12 frames")
+    p.add_argument("--output", metavar="DIR", help="override output.dir")
+    p.add_argument("--blender", metavar="EXE", help="Blender executable (default: auto-detect)")
+    p.add_argument("-v", "--verbose", action="store_true", help="show all Blender output")
+    p.set_defaults(func=_render)
+
+    p = sub.add_parser("blender", help="show which Blender isoblend would use")
+    p.add_argument("--blender", metavar="EXE")
+    p.set_defaults(func=_blender)
 
     args = parser.parse_args(argv)
     return int(args.func(args))

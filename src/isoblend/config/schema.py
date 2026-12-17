@@ -10,12 +10,18 @@ A config is one JSON object:
       "sampling":    {"resolution": [200, 80, 80], "crop": {"x": [-1, 5]}},
       "isosurfaces": [{"source": "response", "field": "ux", "mode": "dual", "levels": [0.2]}],
       "animation":   {"frames": 60, "periods": 1},
-      "geometry": {}, "camera": {}, "lighting": {}, "render": {}
+      "surfaces":    {"gradient_normals": true},
+      "camera":      {"up_axis": "y", "fov_deg": 30},
+      "lighting":    {"preset": "studio"},
+      "render":      {"engine": "CYCLES", "samples": 128, "resolution": [1920, 1080]},
+      "output":      {"dir": "output", "video": true},
+      "geometry":    {}
     }
 
 "source": {...} is accepted as shorthand for "sources": {"main": {...}}.
-geometry / camera / lighting / render are kept as plain dicts until their
-schemas are defined (roadmap phases 2–3).
+All positions (camera, lights) are in the physical coordinates of the data;
+camera.up_axis says which physical axis points up in the image.
+geometry is kept as a plain dict until its schema is defined (roadmap phase 3).
 """
 
 from __future__ import annotations
@@ -33,6 +39,11 @@ SCALES = ("relative", "absolute")
 NORMALIZATIONS = ("max", "median")
 SYMMETRY_MODES = ("sym", "antisym")
 FORMATS = ("auto", "xdmf", "felics_h5", "vtu")
+MATERIAL_PRESETS = ("default", "brushed_glass", "water")
+UP_AXES = ("x", "y", "z")
+ENGINES = ("CYCLES", "EEVEE", "WORKBENCH")
+LIGHTING_PRESETS = ("studio", "none")
+SMOOTH_TYPES = ("laplacian", "smooth")
 
 RED = (1.0, 0.15, 0.05, 1.0)
 BLUE = (0.05, 0.15, 1.0, 1.0)
@@ -170,6 +181,9 @@ class IsosurfaceLayer:
             raise ConfigError(f"{where}.levels is empty")
         if self.mode == "single" and len(self.levels) != 1:
             raise ConfigError(f"{where}: mode 'single' takes exactly one level")
+        _choice(f"{where}.material.preset", self.material.get("preset", "default"), MATERIAL_PRESETS)
+        if not 0.0 <= self.alpha <= 1.0:
+            raise ConfigError(f"{where}.alpha must be in [0, 1]")
 
     def label(self, index: int) -> str:
         return self.name or f"{self.source}.{self.field}" + (
@@ -207,6 +221,125 @@ class AnimationConfig:
 
 
 @dataclass
+class SurfacesConfig:
+    """Mesh treatment shared by all isosurfaces."""
+
+    # shade with the field-gradient normals from marching cubes (Cartesian grids)
+    gradient_normals: bool = True
+    # Blender smoothing modifier on every isosurface (0 iterations = off);
+    # "laplacian" keeps the volume, "smooth" is stronger but shrinks slightly
+    smooth_type: str = "laplacian"
+    smooth_iterations: int = 0
+    smooth_factor: float = 0.5
+    subdivision_levels: int = 0
+
+    def validate(self, where: str) -> None:
+        _choice(f"{where}.smooth_type", self.smooth_type, SMOOTH_TYPES)
+        if self.smooth_iterations < 0 or self.subdivision_levels < 0:
+            raise ConfigError(f"{where}: smooth_iterations / subdivision_levels must be >= 0")
+
+
+@dataclass
+class CameraConfig:
+    """
+    Camera in physical data coordinates. Without location the camera is placed
+    automatically: it looks at target (default: centre of the data) along
+    view_direction (default: from front-left above) and backs off until the
+    whole data box fits into the image (margin > 1 leaves space around it).
+    """
+
+    up_axis: str = "y"                       # physical axis pointing up in the image
+    # automatic framing: "surfaces" fits the isosurfaces of the first frame,
+    # "data" the whole sampled box
+    fit: str = "surfaces"
+    location: list[float] | None = None
+    target: list[float] | None = None
+    up: list[float] | None = None            # default: the up_axis direction
+    view_direction: list[float] | None = None  # from target towards the camera
+    fov_deg: float = 30.0
+    orthographic: bool = False
+    ortho_scale: float | None = None         # visible width; None = fit
+    margin: float = 1.05
+    # Blender Euler XYZ override in degrees (as shown in Blender's UI)
+    rotation_euler_deg: list[float] | None = None
+    zoom_percent: float = 0.0                # cinematic zoom-in over zoom_frames
+    zoom_frames: int = 50
+
+    def validate(self, where: str) -> None:
+        _choice(f"{where}.up_axis", self.up_axis, UP_AXES)
+        _choice(f"{where}.fit", self.fit, ("surfaces", "data"))
+        for key in ("location", "target", "up", "view_direction", "rotation_euler_deg"):
+            v = getattr(self, key)
+            if v is not None and len(v) != 3:
+                raise ConfigError(f"{where}.{key} must have 3 entries")
+        if not 0 < self.fov_deg < 180:
+            raise ConfigError(f"{where}.fov_deg must be in (0, 180)")
+        if self.margin <= 0:
+            raise ConfigError(f"{where}.margin must be > 0")
+
+
+@dataclass
+class LightingConfig:
+    # "studio": key/fill/rim area lights placed relative to camera and data
+    preset: str = "studio"
+    intensity: float = 1.0                   # scales the preset lights
+    # extra lights (physical coordinates): {"type": "AREA"|"POINT"|"SPOT"|"SUN",
+    # "location", "target", "energy", "size", "color", "shadow"}
+    lights: list[dict] = _field(default_factory=list)
+    # world: lighting/reflections from a ground→horizon→zenith gradient (or a
+    # flat world_color), while the camera sees background (None = the world)
+    world_gradient: bool = True
+    world_color: list[float] = _field(default_factory=lambda: [0.8, 0.8, 0.8, 1.0])
+    world_strength: float = 0.45
+    ground_color: list[float] = _field(default_factory=lambda: [0.35, 0.37, 0.40, 1.0])
+    horizon_color: list[float] = _field(default_factory=lambda: [1.0, 1.0, 1.0, 1.0])
+    zenith_color: list[float] = _field(default_factory=lambda: [0.62, 0.72, 0.85, 1.0])
+    background: list[float] | None = _field(default_factory=lambda: [1.0, 1.0, 1.0, 1.0])
+
+    def validate(self, where: str) -> None:
+        _choice(f"{where}.preset", self.preset, LIGHTING_PRESETS)
+        for i, light in enumerate(self.lights):
+            if "location" not in light:
+                raise ConfigError(f"{where}.lights[{i}] needs a location")
+
+
+@dataclass
+class RenderConfig:
+    engine: str = "CYCLES"
+    samples: int = 128
+    resolution: list[int] = _field(default_factory=lambda: [1920, 1080])
+    device: str = "auto"                     # auto (GPU if available) | CPU | GPU
+    denoise: bool = True
+    transparent_background: bool = False
+    # colour management: "Standard" keeps a white background white; "AgX"
+    # rolls highlights off smoothly. look e.g. "Medium High Contrast"
+    view_transform: str = "Standard"
+    look: str = "None"
+    exposure: float = 0.0
+    # Cycles light paths; raise for stacked transparent / glass surfaces
+    max_bounces: int | None = None
+    transmission_bounces: int | None = None
+    transparent_max_bounces: int | None = None
+
+    def validate(self, where: str) -> None:
+        _choice(f"{where}.engine", self.engine, ENGINES)
+        _choice(f"{where}.device", self.device, ("auto", "CPU", "GPU"))
+        if len(self.resolution) != 2 or min(self.resolution) < 16:
+            raise ConfigError(f"{where}.resolution must be [width, height] (>= 16 px)")
+        if self.samples < 1:
+            raise ConfigError(f"{where}.samples must be >= 1")
+
+
+@dataclass
+class OutputConfig:
+    dir: str = "output"                      # relative to the config file
+    name: str | None = None                  # run name; default: config file name
+    video: bool = True                       # assemble frames with ffmpeg (> 1 frame)
+    ffmpeg: str = "ffmpeg"
+    save_blend: bool = False                 # save the scene (first frame) as .blend
+
+
+@dataclass
 class Config:
     schema_version: int = SCHEMA_VERSION
     sources: dict[str, SourceConfig] = _field(default_factory=dict)
@@ -214,10 +347,12 @@ class Config:
     sampling: SamplingConfig = _field(default_factory=SamplingConfig)
     isosurfaces: list[IsosurfaceLayer] = _field(default_factory=list)
     animation: AnimationConfig = _field(default_factory=AnimationConfig)
+    surfaces: SurfacesConfig = _field(default_factory=SurfacesConfig)
+    camera: CameraConfig = _field(default_factory=CameraConfig)
+    lighting: LightingConfig = _field(default_factory=LightingConfig)
+    render: RenderConfig = _field(default_factory=RenderConfig)
+    output: OutputConfig = _field(default_factory=OutputConfig)
     geometry: dict = _field(default_factory=dict)
-    camera: dict = _field(default_factory=dict)
-    lighting: dict = _field(default_factory=dict)
-    render: dict = _field(default_factory=dict)
 
     def validate(self) -> Config:
         if self.schema_version != SCHEMA_VERSION:
@@ -237,4 +372,8 @@ class Config:
                 raise ConfigError(f"isosurfaces[{i}].source {layer.source!r} is not one of "
                                   f"{list(self.sources)}")
         self.animation.validate("animation")
+        self.surfaces.validate("surfaces")
+        self.camera.validate("camera")
+        self.lighting.validate("lighting")
+        self.render.validate("render")
         return self

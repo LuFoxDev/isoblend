@@ -24,7 +24,7 @@ config schema v1.
 * `isoblend.pipeline`: sources → volumes → per-frame surfaces.
 * CLI: `isoblend inspect`, `isoblend check`.
 
-## Phase 2 — Blender layer
+## Phase 2 — Blender layer ✅ (batch over several sources still open)
 
 Port from blender-tsb-viz `src/blender/`: isosurface objects and smoothing
 modifiers, materials (Principled, brushed glass, water), scene (camera

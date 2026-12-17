@@ -14,17 +14,23 @@ from pathlib import Path
 from isoblend.config.schema import (
     SCHEMA_VERSION,
     AnimationConfig,
+    CameraConfig,
     Config,
     ConfigError,
     CoordinatesConfig,
     IsosurfaceLayer,
+    LightingConfig,
+    OutputConfig,
+    RenderConfig,
     SamplingConfig,
     SourceConfig,
+    SurfacesConfig,
     SymmetryConfig,
 )
 
-__all__ = ["SCHEMA_VERSION", "AnimationConfig", "Config", "ConfigError", "CoordinatesConfig",
-           "IsosurfaceLayer", "SamplingConfig", "SourceConfig", "SymmetryConfig", "config_from_dict",
+__all__ = ["SCHEMA_VERSION", "AnimationConfig", "CameraConfig", "Config", "ConfigError",
+           "CoordinatesConfig", "IsosurfaceLayer", "LightingConfig", "OutputConfig", "RenderConfig",
+           "SamplingConfig", "SourceConfig", "SurfacesConfig", "SymmetryConfig", "config_from_dict",
            "config_to_dict", "load_config", "save_config"]
 
 
@@ -96,6 +102,8 @@ def config_from_dict(raw: dict, base_dir: str | Path | None = None) -> Config:
         for src in cfg.sources.values():
             if src.path and not os.path.isabs(src.path):
                 src.path = str((Path(base_dir) / src.path).resolve())
+        if not os.path.isabs(cfg.output.dir):
+            cfg.output.dir = str((Path(base_dir) / cfg.output.dir).resolve())
     return cfg.validate()
 
 
@@ -104,9 +112,12 @@ def load_config(path: str | Path) -> Config:
     with open(path, encoding="utf-8") as f:
         raw = json.load(f)
     try:
-        return config_from_dict(raw, base_dir=path.parent)
+        cfg = config_from_dict(raw, base_dir=path.parent)
     except ConfigError as exc:
         raise ConfigError(f"{path.name}: {exc}") from None
+    if cfg.output.name is None:
+        cfg.output.name = path.stem
+    return cfg
 
 
 def config_to_dict(cfg: Config) -> dict:

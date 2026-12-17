@@ -176,6 +176,17 @@ class Pipeline:
                     k += 1
         return items
 
+    def bounds(self) -> tuple[np.ndarray, np.ndarray]:
+        """Physical bounding box (lo, hi) of all sampled volumes."""
+        pts = []
+        for vol in self.volumes.values():
+            n0, n1, n2 = vol.grid.shape
+            third = np.linspace(0, n2 - 1, 65) if vol.grid.kind == "cylindrical" else np.array([0, n2 - 1])
+            idx = np.array([[i, j, k] for i in (0, n0 - 1) for j in (0, n1 - 1) for k in third], float)
+            pts.append(vol.grid.to_world(idx))
+        allp = np.vstack(pts)
+        return allp.min(axis=0), allp.max(axis=0)
+
     def summary(self) -> str:
         lines = [f"omega = {self.omega:.6g}  frames = {len(self.times())}  "
                  f"phase reference = {math.degrees(self.phase):.2f} deg"]
