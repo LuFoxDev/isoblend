@@ -10,6 +10,7 @@ frames overlaps with rendering.
 Files in the work folder:
     manifest.json      scene description: surfaces (one Blender object each),
                        physical bounds, frames to render
+    geometry.npz       v<k>, f<k> per geometry object k (static)
     frame_NNNN.npz     v<k>, f<k>[, n<k>] per surface k that exists this frame
     done / abort       written by the producer at the end / on failure
 """
@@ -23,6 +24,7 @@ from pathlib import Path
 import numpy as np
 
 MANIFEST = "manifest.json"
+GEOMETRY = "geometry.npz"
 ABORT = "abort"
 
 
@@ -54,6 +56,22 @@ def write_frame(work_dir: str | Path, frame: int, surfaces: list) -> Path:
     np.savez(tmp, **arrays)
     os.replace(tmp, target)
     return target
+
+
+def write_geometry(work_dir: str | Path, meshes: list[tuple]) -> None:
+    """meshes: [(vertices, faces)] in manifest order."""
+    arrays = {}
+    for k, (v, f) in enumerate(meshes):
+        arrays[f"v{k}"] = np.asarray(v, dtype=np.float32)
+        arrays[f"f{k}"] = np.asarray(f, dtype=np.int32)
+    np.savez(Path(work_dir) / GEOMETRY, **arrays)
+
+
+def read_geometry(work_dir: str | Path, n: int) -> list[tuple]:
+    if n == 0:
+        return []
+    with np.load(Path(work_dir) / GEOMETRY) as data:
+        return [(data[f"v{k}"], data[f"f{k}"]) for k in range(n)]
 
 
 def read_frame(path: str | Path, n_surfaces: int) -> list[tuple | None]:

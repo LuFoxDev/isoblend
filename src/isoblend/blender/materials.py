@@ -13,17 +13,7 @@ from __future__ import annotations
 
 import bpy
 
-DEFAULT = {"roughness": 0.25, "metallic": 0.15, "specular": 0.6, "coat": 0.0, "coat_roughness": 0.05}
-BRUSHED_GLASS = {
-    "roughness": 0.28, "transmission": 0.75, "ior": 1.45, "anisotropy": 0.65, "anisotropy_rotation": 0.0,
-    "coat": 0.8, "coat_roughness": 0.03, "shadow_tint": 0.55, "shadow_density": 0.35,
-}
-WATER = {
-    "color": (0.80, 0.94, 1.0, 1.0), "roughness": 0.015, "transmission": 1.0, "ior": 1.33, "coat": 0.0,
-    "coat_roughness": 0.0, "rim_color": (0.0, 0.42, 0.62, 1.0), "rim_strength": 0.55, "rim_falloff": 0.35,
-    "thin_film_thickness": 0.0, "shadow_tint": 0.35, "shadow_density": 0.12,
-}
-PRESETS = {"default": DEFAULT, "brushed_glass": BRUSHED_GLASS, "water": WATER}
+from isoblend.materials import PRESETS
 
 
 def _set(node, names, value) -> None:

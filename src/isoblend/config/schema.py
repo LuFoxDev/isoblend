@@ -15,13 +15,12 @@ A config is one JSON object:
       "lighting":    {"preset": "studio"},
       "render":      {"engine": "CYCLES", "samples": 128, "resolution": [1920, 1080]},
       "output":      {"dir": "output", "video": true},
-      "geometry":    {}
+      "geometry":    {"mesh": "mesh.msh", "boundaries": {"wall": {"display": "solid_grid"}}}
     }
 
 "source": {...} is accepted as shorthand for "sources": {"main": {...}}.
 All positions (camera, lights) are in the physical coordinates of the data;
 camera.up_axis says which physical axis points up in the image.
-geometry is kept as a plain dict until its schema is defined (roadmap phase 3).
 """
 
 from __future__ import annotations
@@ -44,11 +43,15 @@ UP_AXES = ("x", "y", "z")
 ENGINES = ("CYCLES", "EEVEE", "WORKBENCH")
 LIGHTING_PRESETS = ("studio", "none")
 SMOOTH_TYPES = ("laplacian", "smooth")
+GEOMETRY_DISPLAYS = ("solid", "solid_grid", "glass", "empty")
 
 RED = (1.0, 0.15, 0.05, 1.0)
 BLUE = (0.05, 0.15, 1.0, 1.0)
 YELLOW = (1.0, 0.80, 0.05, 1.0)
 LIGHT_BLUE = (0.05, 0.65, 1.0, 1.0)
+# default colours of "multi" layers, one per level
+MULTI_PALETTE = (RED, (1.0, 0.55, 0.05, 1.0), YELLOW, (0.2, 0.75, 0.3, 1.0), LIGHT_BLUE, BLUE,
+                 (0.55, 0.25, 0.85, 1.0))
 
 
 class ConfigError(ValueError):
@@ -70,13 +73,17 @@ class SymmetryConfig:
     """Mirror half-domain data across a plane (see isoblend.core.symmetry.mirror)."""
 
     axis: str = "z"
-    position: float | None = None        # None: the data's maximum along axis
+    position: float | str | None = None  # number, "min" or "max" of the data; None: "max"
     mode: str = "sym"
-    normal_components: list[str] = _field(default_factory=lambda: ["uz", "w"])
+    # scalar fields holding the velocity component normal to the plane;
+    # None: by axis (x: ux, u; y: uy, ur, v; z: uz, w)
+    normal_components: list[str] | None = None
 
     def validate(self, where: str) -> None:
         _choice(f"{where}.axis", self.axis, ("x", "y", "z"))
         _choice(f"{where}.mode", self.mode, SYMMETRY_MODES)
+        if isinstance(self.position, str):
+            _choice(f"{where}.position", self.position, ("min", "max"))
 
 
 @dataclass
@@ -198,7 +205,8 @@ class IsosurfaceLayer:
             return [pos, neg] * len(self.levels)
         if self.mode == "single":
             return [cols[0] if cols else RED]
-        return [cols[i] if i < len(cols) else RED for i in range(len(self.levels))]
+        return [cols[i] if i < len(cols) else MULTI_PALETTE[i % len(MULTI_PALETTE)]
+                for i in range(len(self.levels))]
 
 
 @dataclass
@@ -243,32 +251,34 @@ class SurfacesConfig:
 class CameraConfig:
     """
     Camera in physical data coordinates. Without location the camera is placed
-    automatically: it looks at target (default: centre of the data) along
-    view_direction (default: from front-left above) and backs off until the
-    whole data box fits into the image (margin > 1 leaves space around it).
+    automatically: it looks at target (default: centre of the scene), with the
+    scene turned by rotation_deg, and backs off until everything selected by fit
+    is in the image (margin > 1 leaves space around it).
     """
 
     up_axis: str = "y"                       # physical axis pointing up in the image
-    # automatic framing: "surfaces" fits the isosurfaces of the first frame,
-    # "data" the whole sampled box
-    fit: str = "surfaces"
+    # automatic framing: "scene" fits the isosurfaces of the first frame and
+    # the visible geometry, "surfaces" the isosurfaces only, "data" the whole box
+    fit: str = "scene"
     location: list[float] | None = None
     target: list[float] | None = None
     up: list[float] | None = None            # default: the up_axis direction
-    view_direction: list[float] | None = None  # from target towards the camera
+    # rotation of the scene about the image axes x (right), y (up), z (towards the
+    # camera), y first; [0, 0, 0] looks straight along -z
+    rotation_deg: list[float] = _field(default_factory=lambda: [15.0, 15.0, 0.0])
+    view_direction: list[float] | None = None  # replaces rotation_deg: from target towards the camera
     fov_deg: float = 30.0
     orthographic: bool = False
     ortho_scale: float | None = None         # visible width; None = fit
     margin: float = 1.05
     # Blender Euler XYZ override in degrees (as shown in Blender's UI)
     rotation_euler_deg: list[float] | None = None
-    zoom_percent: float = 0.0                # cinematic zoom-in over zoom_frames
-    zoom_frames: int = 50
 
     def validate(self, where: str) -> None:
         _choice(f"{where}.up_axis", self.up_axis, UP_AXES)
-        _choice(f"{where}.fit", self.fit, ("surfaces", "data"))
-        for key in ("location", "target", "up", "view_direction", "rotation_euler_deg"):
+        _choice(f"{where}.fit", self.fit, ("scene", "surfaces", "data"))
+        for key in ("location", "target", "up", "view_direction", "rotation_deg",
+                    "rotation_euler_deg"):
             v = getattr(self, key)
             if v is not None and len(v) != 3:
                 raise ConfigError(f"{where}.{key} must have 3 entries")
@@ -340,6 +350,83 @@ class OutputConfig:
 
 
 @dataclass
+class GeometryStyle:
+    """How one boundary / STEP body is shown."""
+
+    display: str = "solid"                   # solid | solid_grid | glass | empty (hidden)
+    color: list[float] | None = None         # None: light grey (solid) / clear (glass)
+    alpha: float = 1.0
+    grid_spacing: float | None = None        # solid_grid, physical units; None = automatic
+    roughness: float | None = None
+
+    def validate(self, where: str) -> None:
+        _choice(f"{where}.display", self.display, GEOMETRY_DISPLAYS)
+        if not 0.0 <= self.alpha <= 1.0:
+            raise ConfigError(f"{where}.alpha must be in [0, 1]")
+        if self.grid_spacing is not None and self.grid_spacing <= 0:
+            raise ConfigError(f"{where}.grid_spacing must be > 0")
+
+
+@dataclass
+class StepImport:
+    """A CAD file (STEP / IGES / BREP) tessellated with gmsh."""
+
+    path: str = ""
+    scale: float = 1.0                       # file units → data units, e.g. 0.001 for mm → m
+    offset: list[float] = _field(default_factory=lambda: [0.0, 0.0, 0.0])
+    display: str = "glass"                   # style of bodies not listed in bodies
+    color: list[float] | None = None
+    alpha: float = 1.0
+    bodies: dict[str, GeometryStyle] = _field(default_factory=dict)
+    mesh_size: float | None = None           # tessellation edge length (file units); None = automatic
+
+    def validate(self, where: str) -> None:
+        if not self.path:
+            raise ConfigError(f"{where}.path is required")
+        _choice(f"{where}.display", self.display, GEOMETRY_DISPLAYS)
+        if len(self.offset) != 3:
+            raise ConfigError(f"{where}.offset must have 3 entries")
+        for k, b in self.bodies.items():
+            b.validate(f"{where}.bodies.{k}")
+
+
+@dataclass
+class GeometryConfig:
+    """
+    Walls and bodies shown with the isosurfaces. Boundaries come from a mesh
+    file with physical groups (gmsh .msh; names from a FELiCS boundaries.json
+    if given) or, without a mesh, from the outline of the data mesh. 2D
+    boundaries are extruded along z (cartesian2d) or revolved over the θ range
+    (cylindrical). Boundaries not listed in "boundaries" get a style from their
+    name: walls / bodies solid, in- / outflow and far field hidden.
+    """
+
+    mesh: str | None = None
+    boundary_names: str | None = None        # FELiCS boundaries.json
+    from_data: bool = True                   # data-mesh outline when no mesh is given
+    source: str | None = None                # source for outline and symmetry; default: first layer's
+    boundaries: dict[str, GeometryStyle] = _field(default_factory=dict)
+    step: list[StepImport] = _field(default_factory=list)
+    crop: bool = True                        # cut the geometry to the sampled box (sampling.crop)
+    # cylindrical: sector of the geometry; None = as the data (coordinates.theta_range_deg)
+    theta_range_deg: list[float] | None = None
+    revolve_step_deg: float = 2.5
+
+    def validate(self, where: str) -> None:
+        for k, b in self.boundaries.items():
+            b.validate(f"{where}.boundaries.{k}")
+        for i, st in enumerate(self.step):
+            st.validate(f"{where}.step[{i}]")
+        _range2(f"{where}.theta_range_deg", self.theta_range_deg)
+        if self.theta_range_deg is not None:
+            t0, t1 = self.theta_range_deg
+            if not 0 < t1 - t0 <= 360:
+                raise ConfigError(f"{where}.theta_range_deg must span (0, 360] degrees")
+        if not 0 < self.revolve_step_deg <= 45:
+            raise ConfigError(f"{where}.revolve_step_deg must be in (0, 45]")
+
+
+@dataclass
 class Config:
     schema_version: int = SCHEMA_VERSION
     sources: dict[str, SourceConfig] = _field(default_factory=dict)
@@ -352,7 +439,7 @@ class Config:
     lighting: LightingConfig = _field(default_factory=LightingConfig)
     render: RenderConfig = _field(default_factory=RenderConfig)
     output: OutputConfig = _field(default_factory=OutputConfig)
-    geometry: dict = _field(default_factory=dict)
+    geometry: GeometryConfig = _field(default_factory=GeometryConfig)
 
     def validate(self) -> Config:
         if self.schema_version != SCHEMA_VERSION:
@@ -376,4 +463,7 @@ class Config:
         self.camera.validate("camera")
         self.lighting.validate("lighting")
         self.render.validate("render")
+        self.geometry.validate("geometry")
+        if self.geometry.source is not None and self.geometry.source not in self.sources:
+            raise ConfigError(f"geometry.source {self.geometry.source!r} is not a source")
         return self

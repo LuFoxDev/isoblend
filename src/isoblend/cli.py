@@ -1,4 +1,4 @@
-"""Command line: isoblend inspect <file> | check <config.json> | render <config.json> | blender."""
+"""Command line: isoblend gui | inspect <file> | check <config.json> | render <config.json> | blender."""
 
 from __future__ import annotations
 
@@ -84,6 +84,15 @@ def _blender(args) -> int:
     return 0
 
 
+def _gui(args) -> int:
+    try:
+        from isoblend.gui.app import main as gui_main
+    except ImportError as exc:
+        print(f"The GUI needs PySide6 and PyVista: pip install isoblend[gui]  ({exc})")
+        return 1
+    return gui_main([args.path] if args.path else [])
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="isoblend", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -106,6 +115,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--blender", metavar="EXE", help="Blender executable (default: auto-detect)")
     p.add_argument("-v", "--verbose", action="store_true", help="show all Blender output")
     p.set_defaults(func=_render)
+
+    p = sub.add_parser("gui", help="open the graphical interface")
+    p.add_argument("path", nargs="?", help="a data file or config to open")
+    p.set_defaults(func=_gui)
 
     p = sub.add_parser("blender", help="show which Blender isoblend would use")
     p.add_argument("--blender", metavar="EXE")

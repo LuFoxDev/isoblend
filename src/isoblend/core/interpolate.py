@@ -17,6 +17,8 @@ All functions return ``(values, inside)``; values outside are 0.
 
 from __future__ import annotations
 
+import hashlib
+
 import numpy as np
 
 
@@ -60,10 +62,40 @@ def _triangle_spacing(points: np.ndarray, triangles: np.ndarray) -> np.ndarray:
     return h
 
 
-def interpolate_2d(points, values, targets, triangles=None, hole_factor: float = 2.0):
-    """Interpolate (N,) values at (N, 2) points onto (M, 2) targets."""
+def _barycentric_transforms(points: np.ndarray, simplices: np.ndarray) -> np.ndarray:
+    """scipy's Delaunay.transform for 2D (it computes this one triangle at a time, which is slow)."""
+    r = points[simplices[:, 2]]
+    a, b = points[simplices[:, 0]] - r, points[simplices[:, 1]] - r
+    det = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+    size = np.maximum((a**2).sum(axis=1), (b**2).sum(axis=1))
+    det[np.abs(det) <= 1000 * np.finfo(float).eps * size] = np.nan      # degenerate: never contains a point
+    out = np.empty((len(simplices), 3, 2))
+    out[:, 0] = np.column_stack([b[:, 1], -b[:, 0]]) / det[:, None]
+    out[:, 1] = np.column_stack([-a[:, 1], a[:, 0]]) / det[:, None]
+    out[:, 2] = r
+    return out
+
+
+_TRIANGULATIONS: dict[bytes, object] = {}      # the last few; fields of one mesh share theirs
+
+
+def _delaunay(points: np.ndarray):
     from scipy.spatial import Delaunay
 
+    key = hashlib.sha1(np.ascontiguousarray(points).tobytes()).digest()
+    tri = _TRIANGULATIONS.get(key)
+    if tri is None:
+        tri = Delaunay(points)
+        # private attribute; if scipy ever renames it, this has no effect and scipy computes its own
+        tri._transform = _barycentric_transforms(points, tri.simplices)
+        while len(_TRIANGULATIONS) >= 4:
+            _TRIANGULATIONS.pop(next(iter(_TRIANGULATIONS)), None)
+        _TRIANGULATIONS[key] = tri
+    return tri
+
+
+def interpolate_2d(points, values, targets, triangles=None, hole_factor: float = 2.0):
+    """Interpolate (N,) values at (N, 2) points onto (M, 2) targets."""
     points = np.asarray(points, float)
     targets = np.asarray(targets, float)
     values = np.asarray(values)
@@ -71,7 +103,7 @@ def interpolate_2d(points, values, targets, triangles=None, hole_factor: float =
     if structured is not None:
         return _regular(*structured, values, targets)
 
-    tri = Delaunay(points)
+    tri = _delaunay(points)
     simplices = tri.simplices
     if triangles is not None and len(triangles):
         h = _triangle_spacing(points, np.asarray(triangles))

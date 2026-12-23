@@ -105,6 +105,8 @@ def test_pipeline_static_real_field_single_frame(tmp_path, annulus):
 def test_felics_tests_resolvent(felics_tests_dir):
     """Integration test against the real FELiCS compressible-cylinder resolvent case."""
     out = felics_tests_dir / "COMPRESSIBLE_CYL_LSA_RA" / "OutResolvent"
+    if not out.is_dir():
+        out = out.with_name("OutResolventCompare")
     resp = out / "Mode_Resolvent_Response_Omega_0.700_GainNb_0.xmf"
     raw = {
         "sources": {k: {"path": v.path} for k, v in resolvent_sources(resp).items()},
@@ -115,3 +117,30 @@ def test_felics_tests_resolvent(felics_tests_dir):
     pipe = Pipeline(config_from_dict(raw), log=lambda *_: None).load()
     items = pipe.frame(pipe.times()[0])
     assert all(it.surface is not None for it in items)
+
+
+def test_retired_and_symmetry_keys():
+    base = {"source": {"path": "a.vtu", "symmetry": {"axis": "y", "position": "min"}},
+            "isosurfaces": [{"field": "u"}]}
+    cfg = config_from_dict({**base, "camera": {"zoom_percent": 10, "zoom_frames": 5, "fov_deg": 20}})
+    assert cfg.camera.fov_deg == 20 and not hasattr(cfg.camera, "zoom_percent")      # ignored in old configs
+    assert cfg.sources["main"].symmetry.position == "min"
+    base["source"]["symmetry"]["position"] = "middle"
+    with pytest.raises(ConfigError, match="position"):
+        config_from_dict(base)
+
+
+@pytest.mark.parametrize("folder, settings", [("CYLINDER_WAKE_MODAL_RA", "cylinder_wake_modal.json"),
+                                              ("PVC_FUEL_INJECTOR", "pvc_fuel_injector.json")])
+def test_felics_tests_open_settings(felics_tests_dir, folder, settings):
+    from isoblend import felics
+    from isoblend.gui import state
+    from isoblend.io import read_source
+
+    case = felics.read_settings(felics_tests_dir / folder / settings)
+    modes = felics.list_modes(case)
+    assert modes and modes[0].kind == "direct"
+    raw = state.new_config(modes[0].path, read_source(modes[0].path), log=lambda *_: None, case=case)
+    raw["sampling"]["resolution"] = [40, 20, 20]
+    pipe = Pipeline(config_from_dict(raw), log=lambda *_: None).load()
+    assert any(it.surface is not None for it in pipe.frame(0.0))

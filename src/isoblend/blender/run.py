@@ -23,7 +23,7 @@ if _SRC not in sys.path:
 import bpy  # noqa: E402
 
 from isoblend import exchange  # noqa: E402
-from isoblend.blender import materials, meshes, scene  # noqa: E402
+from isoblend.blender import geometry, materials, meshes, scene  # noqa: E402
 from isoblend.config import config_from_dict  # noqa: E402
 from isoblend.scene_math import to_blender  # noqa: E402
 
@@ -59,6 +59,9 @@ def main() -> None:
     scene.setup_camera(view, cfg.camera)
     for i, spec in enumerate(manifest["lights"]):
         scene.add_light(spec, f"Light{i + 1}")
+    geo_specs = manifest.get("geometry", [])
+    for spec, (v, f) in zip(geo_specs, exchange.read_geometry(work, len(geo_specs)), strict=True):
+        geometry.create_geometry(spec, to_blender(v, up), f)
     objects = []
     for spec in manifest["surfaces"]:
         mat = materials.make_material(f"{spec['name']}Mat", spec["color"], spec["alpha"], spec["material"])
@@ -78,7 +81,6 @@ def main() -> None:
             normals = to_blender(n, up) if n is not None and cfg.surfaces.gradient_normals else None
             meshes.set_mesh(obj, to_blender(v, up), f, normals)
         os.remove(path)
-        scene.apply_zoom(frame, cfg.camera, view)
         bpy.context.scene.frame_set(frame + 1)
         if i == 0 and cfg.output.save_blend:
             blend = run_dir / "scene.blend"

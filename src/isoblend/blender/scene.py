@@ -187,21 +187,6 @@ def setup_camera(view: dict, cam_cfg) -> bpy.types.Object:
     return obj
 
 
-def apply_zoom(frame_idx: int, cam_cfg, view: dict) -> None:
-    """Cosine-eased zoom-in by zoom_percent over the first zoom_frames frames."""
-    if not cam_cfg.zoom_percent:
-        return
-    cam = bpy.context.scene.camera
-    if view.get("ortho_scale") is not None:
-        attr, initial = "ortho_scale", float(view["ortho_scale"])
-    else:
-        attr, initial = "angle", math.radians(cam_cfg.fov_deg)
-    final = initial * (1.0 - cam_cfg.zoom_percent / 100.0)
-    n = int(cam_cfg.zoom_frames)
-    t = 1.0 if n <= 0 or frame_idx >= n else frame_idx / n
-    setattr(cam.data, attr, initial + 0.5 * (1.0 - math.cos(math.pi * t)) * (final - initial))
-
-
 def add_light(spec: dict, default_name: str) -> bpy.types.Object:
     name = spec.get("name", default_name)
     kind = str(spec.get("type", "AREA")).upper()

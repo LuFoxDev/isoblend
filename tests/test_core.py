@@ -130,3 +130,33 @@ def test_contour_cylindrical_grid_is_welded():
     edges = np.sort(np.vstack([s.faces[:, [0, 1]], s.faces[:, [1, 2]], s.faces[:, [2, 0]]]), axis=1)
     _, counts = np.unique(edges, axis=0, return_counts=True)
     assert (counts == 1).sum() == 2 * 32      # boundary edges only at x = 0 and x = 1
+
+
+@pytest.mark.parametrize("axis, normal", [("x", "ux"), ("y", "uy"), ("z", "uz")])
+def test_mirror_flips_the_component_normal_to_the_plane(axis, normal):
+    i = "xyz".index(axis)
+    pts = np.random.default_rng(0).random((50, 3)) + 1.0
+    mesh = MeshData(points=pts, fields={n: np.ones(50) for n in ("ux", "uy", "uz", "p")})
+    m = mirror(mesh, axis, "min", "sym")
+    assert m.metadata["mirrored"]["position"] == pts[:, i].min()
+    assert m.points[:, i].min() == pytest.approx(2 * pts[:, i].min() - pts[:, i].max())
+    for name in mesh.fields:                      # the point on the plane is not duplicated
+        assert np.all(m.fields[name][50:] == (-1 if name == normal else 1)), name
+    a = mirror(mesh, axis, "max", "antisym")
+    assert a.metadata["mirrored"]["position"] == pts[:, i].max()
+    for name in mesh.fields:
+        assert np.all(a.fields[name][50:] == (1 if name == normal else -1)), name
+
+
+def test_fast_triangle_transforms_match_scipy(annulus):
+    from scipy.spatial import Delaunay
+
+    from isoblend.core.interpolate import _barycentric_transforms, _delaunay
+
+    pts = annulus[0]
+    ref = Delaunay(pts)
+    ours = _barycentric_transforms(np.asarray(pts, float), ref.simplices)
+    ok = np.isfinite(ref.transform).all(axis=(1, 2)) & np.isfinite(ours).all(axis=(1, 2))
+    assert ok.mean() > 0.95
+    assert np.allclose(ours[ok], ref.transform[ok], rtol=1e-6, atol=1e-6)
+    assert _delaunay(np.asarray(pts, float)) is _delaunay(np.array(pts, float))      # shared between fields

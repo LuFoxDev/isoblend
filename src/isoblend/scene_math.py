@@ -22,8 +22,8 @@ _ROT = {
     "y": np.array([[1.0, 0.0, 0.0], [0.0, 0.0, -1.0], [0.0, 1.0, 0.0]]),
     "x": np.array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]),
 }
-# Default view: from front-left, above (Blender coordinates, target → camera)
-DEFAULT_VIEW_BLENDER = np.array([-0.45, -1.0, 0.55])
+# Image axes of the unrotated view in Blender coordinates, as rows: right, up, towards the camera
+_VIEW_AXES = np.array([[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, -1.0, 0.0]])
 
 
 def rotation(up_axis: str) -> np.ndarray:
@@ -65,6 +65,39 @@ def camera_basis(location, target, up) -> tuple[np.ndarray, np.ndarray, np.ndarr
     return right, true_up, back
 
 
+def _rotation_xy(ax: float, ay: float) -> np.ndarray:
+    ca, sa, cb, sb = math.cos(ax), math.sin(ax), math.cos(ay), math.sin(ay)
+    return np.array([[1, 0, 0], [0, ca, -sa], [0, sa, ca]]) @ np.array([[cb, 0, sb], [0, 1, 0], [-sb, 0, cb]])
+
+
+def _rotation_z(az: float) -> np.ndarray:
+    c, s = math.cos(az), math.sin(az)
+    return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1]])
+
+
+def view_from_rotation(rotation_deg) -> tuple[np.ndarray, np.ndarray]:
+    """
+    (back, up) in Blender coordinates for a scene turned by rotation_deg =
+    [about x, about y, about z]. The axes are those of the image: x right, y up,
+    z towards the camera (with up_axis "y" these are the axes of the data). The
+    scene is turned about y first, then x, then z, each counter-clockwise when
+    seen from the tip of the axis.
+    """
+    ax, ay, az = (math.radians(float(a)) for a in rotation_deg)
+    m = _rotation_z(az) @ _rotation_xy(ax, ay) @ _VIEW_AXES
+    return m[2], m[1]
+
+
+def rotation_from_view(back, up) -> list[float]:
+    """Inverse of view_from_rotation (up must be perpendicular to back)."""
+    back, up = _unit(back), _unit(up)
+    r = np.array([np.cross(up, back), up, back]) @ _VIEW_AXES.T
+    ax = math.asin(min(max(r[2, 1], -1.0), 1.0))
+    ay = math.atan2(-r[2, 0], r[2, 2]) if math.cos(ax) > 1e-6 else 0.0
+    z = r @ _rotation_xy(ax, ay).T
+    return [math.degrees(a) + 0.0 for a in (ax, ay, math.atan2(z[1, 0], z[0, 0]))]
+
+
 def look_at_matrix(location, target, up) -> np.ndarray:
     """3×3 rotation whose columns are the camera's local x (right), y (up), z (back)."""
     r, u, b = camera_basis(location, target, up)
@@ -98,9 +131,10 @@ def frame_camera(cam, bounds_lo, bounds_hi, width: int, height: int) -> dict:
         rel = corners - target
         a, b = np.abs(rel @ right), np.abs(rel @ true_up)
     else:
-        view = (to_blender(cam.view_direction, up_axis) if cam.view_direction is not None
-                else DEFAULT_VIEW_BLENDER)
-        back = _unit(view)
+        if cam.view_direction is not None:
+            back = _unit(to_blender(cam.view_direction, up_axis))
+        else:
+            back, up = view_from_rotation(cam.rotation_deg)
         right, true_up, back = camera_basis(target + back, target, up)
         rel = corners - target
         a, b, s = np.abs(rel @ right) * cam.margin, np.abs(rel @ true_up) * cam.margin, rel @ back

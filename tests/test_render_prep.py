@@ -9,7 +9,16 @@ from isoblend import exchange
 from isoblend.config import CameraConfig, ConfigError, config_from_dict, config_to_dict
 from isoblend.core.contour import Surface
 from isoblend.render import quick_settings
-from isoblend.scene_math import box_corners, camera_basis, frame_camera, from_blender, rotation, to_blender
+from isoblend.scene_math import (
+    box_corners,
+    camera_basis,
+    frame_camera,
+    from_blender,
+    rotation,
+    rotation_from_view,
+    to_blender,
+    view_from_rotation,
+)
 
 
 @pytest.mark.parametrize("up", ["x", "y", "z"])
@@ -76,3 +85,29 @@ def test_render_sections_roundtrip_and_validation(tmp_path):
                 {"camera": {"fov": 30}}, {"isosurfaces": [{"field": "ux", "material": {"preset": "gold"}}]}):
         with pytest.raises(ConfigError):
             config_from_dict({**raw, **bad}, base_dir=tmp_path)
+
+
+def _view(**kw):
+    return frame_camera(CameraConfig(up_axis="y", **kw), [-1, -1, -1], [1, 1, 1], 1000, 1000)
+
+
+def test_camera_rotation_convention():
+    """[0, 0, 0]: x right, y up, z towards the camera. +15° about y then x: seen from the left and above."""
+    v = _view(rotation_deg=[0, 0, 0])
+    back = from_blender(v["location"] - v["target"], "y")
+    assert np.allclose(back / np.linalg.norm(back), [0, 0, 1])
+    assert np.allclose(from_blender(v["up"], "y"), [0, 1, 0])
+    v = _view()                                            # the default
+    back = from_blender(v["location"] - v["target"], "y")
+    s, c = np.sin(np.radians(15)), np.cos(np.radians(15))
+    assert np.allclose(back / np.linalg.norm(back), [-c * s, s, c * c])
+    right, up, _ = camera_basis(v["location"], v["target"], v["up"])
+    assert np.isclose(from_blender(right, "y")[1], 0) and np.allclose(up, v["up"])      # no roll
+
+
+@pytest.mark.parametrize("rot", [(15, 15, 0), (-40, 120, 30), (0, 180, 0), (90, 0, 0), (-90, 0, 25)])
+def test_rotation_roundtrip(rot):
+    back, up = view_from_rotation(rot)
+    again = rotation_from_view(back, up)
+    assert np.allclose(view_from_rotation(again), (back, up))
+    assert np.allclose([(a - b + 180) % 360 for a, b in zip(again, rot, strict=True)], 180)

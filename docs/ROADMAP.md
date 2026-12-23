@@ -28,16 +28,16 @@ config schema v1.
 
 Port from blender-tsb-viz `src/blender/`: isosurface objects and smoothing
 modifiers, materials (Principled, brushed glass, water), scene (camera
-look-at / Euler / ortho / zoom, light rig, studio world, colour management),
+look-at / Euler / ortho, light rig, studio world, colour management),
 one frame loop over isosurface layers, ffmpeg assembly, resume, batch over
 several sources. `isoblend render cfg.json` launches Blender itself
 (cross-platform Blender discovery and dependency installer).
 
-## Phase 3 — geometry
+## Phase 3 — geometry ✅
 
 * Boundaries from the mesh: gmsh physical groups / XDMF facet tags + FELiCS
   `boundaries.json` names → 2D boundary lines extruded along z
-  (`cartesian2d`) or revolved (`cylindrical`, with the same θ cut-out),
+  (`cartesian2d`) or revolved (`cylindrical`, over its own or the same θ sector),
   3D boundary surfaces used directly.
 * Display presets per boundary: `solid`, `solid_grid` (triplanar grid
   shader), `glass`, `empty`.
@@ -45,21 +45,26 @@ several sources. `isoblend render cfg.json` launches Blender itself
   then the same presets.
 * Crop box shared by geometry and isosurfaces.
 
-## Phase 4 — FELiCS cases
-
-Read a FELiCS settings `.json` (`Case.AnalysisMode`, `Case.CoordinateSystem`,
-`Case.m`, `Case.nDim`, `Case.MeshFilePath`, `Export.ExportFolder`,
-`BoundaryCondition.BCsFilePath`, `IOResolvent.Omegas`) and list the modes of
-the export folder (modal: eigenvalues / `spectrum.csv`; resolvent: ω, gain
-number, `gains.csv`), pairing responses with their forcings.
-
-## Phase 5 — GUI
+## Phase 4 — GUI ✅
 
 Rebuild the PySide6 + PyVista GUI of blender-tsb-viz on the new schema:
 start page as data selector (VTU, FELiCS settings, single mode, past config),
 panels for coordinates, geometry (boundary list with preset per boundary),
 isosurface layers (incl. a resolvent response/forcing preset), live preview
 using the same core as the render.
+
+## Phase 5 — FELiCS cases
+
+(Started: `isoblend.felics` finds the settings `.json` of an output file and
+pre-fills coordinates, m, mesh and boundary names. Opening a settings file lists
+the modes of the case, also when the output folder was renamed, e.g.
+`OutModalCompare` for `OutModal`.)
+
+Read a FELiCS settings `.json` (`Case.AnalysisMode`, `Case.CoordinateSystem`,
+`Case.m`, `Case.nDim`, `Case.MeshFilePath`, `Export.ExportFolder`,
+`BoundaryCondition.BCsFilePath`, `IOResolvent.Omegas`) and list the modes of
+the export folder (modal: eigenvalues / `spectrum.csv`; resolvent: ω, gain
+number, `gains.csv`), pairing responses with their forcings.
 
 ## Phase 6 — release
 

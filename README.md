@@ -4,10 +4,9 @@ Ray-traced isosurface renders and animations of flow fields and flow modes with
 [Blender](https://www.blender.org): linear stability (LSA) modes, resolvent
 response/forcing pairs, and any scalar or vector field stored in a VTU file.
 
-> **Status: early development.** The data core (readers, 2D→3D expansion,
-> sampling, isosurface extraction, config schema) and the Blender render layer
-> are in place. Geometry (boundaries, STEP) and the GUI are being ported from
-> `blender-tsb-viz` — see [docs/ROADMAP.md](docs/ROADMAP.md).
+> **Status: early development.** Data core, Blender render layer, geometry
+> (mesh boundaries, STEP) and the GUI are in place; FELiCS case browsing is
+> next — see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## What it does
 
@@ -29,9 +28,33 @@ The physics conventions (amplitudes, phase reference, axes) are written down in
 
 ```bash
 python -m venv .venv
-.venv/Scripts/python -m pip install -e ".[dev]"     # Windows
-# .venv/bin/python -m pip install -e ".[dev]"       # Linux / macOS
+.venv/Scripts/python -m pip install -e ".[gui,step,dev]"     # Windows
+# .venv/bin/python -m pip install -e ".[gui,step,dev]"       # Linux / macOS
 ```
+
+Extras: `gui` (PySide6, PyVista), `step` (gmsh, for CAD import), `dev` (pytest, ruff).
+
+## GUI
+
+```bash
+isoblend gui                      # or: isoblend-gui, python -m isoblend.gui
+isoblend gui path/to/Mode_Resolvent_Response_Omega_0.700_GainNb_0.xmf
+```
+
+Open a data file, a FELiCS settings `.json` (lists the modes of the case) or a
+saved config, or drop it onto the window. For a single FELiCS output file the settings `.json` of the case is found automatically and fills in
+the coordinate system, m / β, the mesh and the boundary names; a resolvent
+response is paired with its forcing. The pages on the left edit the config;
+the preview on the right runs the same pipeline as the render at a reduced
+sampling resolution, with a frame slider over the period. *Render view* shows
+what the render camera will see, *Use this view* makes the current preview view
+the render camera. *Quick render* / *Render* start Blender and show the frames
+as they come in, in place of the preview; the tabs *Preview* and *Render* above it
+switch between the two. *A−* / *A+* (Ctrl −, Ctrl +, Ctrl 0) change the text size.
+
+The **?** in the corner of every box explains its options. All these texts are
+in one Markdown file, [src/isoblend/help/options.md](src/isoblend/help/options.md);
+edit it there and the GUI shows the change at the next click.
 
 ## Quick check
 
@@ -68,14 +91,33 @@ Scene settings in the config (all optional):
 ```jsonc
 "camera":   {"up_axis": "y",           // physical axis pointing up in the image
              "fit": "surfaces",        // or "data"; ignored when "location" is given
-             "view_direction": [-0.45, 0.55, 1.0], "fov_deg": 30, "orthographic": false,
-             "location": null, "target": null, "zoom_percent": 0},
+             "rotation_deg": [15, 15, 0], "fov_deg": 30, "orthographic": false,
+             "location": null, "target": null},
 "lighting": {"preset": "studio", "intensity": 1.0, "lights": [], "background": [1, 1, 1, 1]},
 "render":   {"engine": "CYCLES", "samples": 128, "resolution": [1920, 1080], "device": "auto",
              "view_transform": "Standard", "transparent_background": false},
 "surfaces": {"gradient_normals": true, "smooth_iterations": 0, "subdivision_levels": 0},
 "output":   {"dir": "output", "video": true, "save_blend": false}
 ```
+
+Geometry (walls and bodies) comes from the simulation mesh or a CAD file:
+
+```jsonc
+"geometry": {"mesh": "mesh/cylinder.msh",            // gmsh .msh with physical groups
+             "boundary_names": "boundaries.json",    // FELiCS tag → name (optional)
+             "boundaries": {"wall": {"display": "solid_grid", "grid_spacing": 0.5},
+                            "inlet": {"display": "glass", "alpha": 0.4}},
+             "step": [{"path": "chamber.step", "scale": 0.001, "display": "glass"}],
+             "crop": true}
+```
+
+`display` is `solid`, `solid_grid` (metal with grid lines), `glass` or `empty`
+(hidden). Boundaries not listed get a default from their name (walls solid,
+in-/outflow and far field hidden). Without a mesh, the outline of the data mesh
+is used (bodies inside the domain shown solid). 2D boundaries are extruded along
+z (`cartesian2d`, with end caps on bodies) or revolved over `geometry.theta_range_deg` (default: the sector of the data)
+(`cylindrical`); everything is cut to the sampled box. STEP import needs
+`pip install isoblend[step]` (gmsh).
 
 Positions are given in the physical coordinates of the data. Per isosurface
 layer, `"material": {"preset": "default" | "brushed_glass" | "water", ...}`

@@ -90,4 +90,5 @@ def felics_tests_dir():
     root = os.environ.get("ISOBLEND_FELICS_TESTS")
     if not root or not Path(root).is_dir():
         pytest.skip("set ISOBLEND_FELICS_TESTS to a felics-tests checkout")
-    return Path(root)
+    root = Path(root)
+    return root / "cases" if (root / "cases").is_dir() else root

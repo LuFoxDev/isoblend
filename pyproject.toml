@@ -20,13 +20,21 @@ dependencies = [
 
 [project.optional-dependencies]
 gui = ["PySide6>=6.8", "pyvista>=0.44", "pyvistaqt>=0.11"]
+step = ["gmsh>=4.11"]
 dev = ["pytest>=8", "ruff>=0.5"]
 
 [project.scripts]
 isoblend = "isoblend.cli:main"
 
+[project.gui-scripts]
+isoblend-gui = "isoblend.gui.app:main"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"isoblend.help" = ["*.md"]
+"isoblend.gui" = ["icon.ico", "logo.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -38,3 +46,7 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
 ignore = ["E741"]
+
+[tool.ruff.lint.per-file-ignores]
+# form layouts read better on one line
+"src/isoblend/gui/*" = ["E501"]

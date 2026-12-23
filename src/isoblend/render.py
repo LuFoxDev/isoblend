@@ -27,6 +27,7 @@ import numpy as np
 from isoblend import exchange
 from isoblend.blender_launch import find_blender
 from isoblend.config import Config, config_from_dict, save_config
+from isoblend.geometry import GeometryItem, build_geometry
 from isoblend.pipeline import Pipeline
 from isoblend.scene_math import frame_camera, studio_lights, to_blender
 
@@ -51,15 +52,27 @@ def _safe(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.+-]+", "_", name).strip("_") or "surface"
 
 
-def build_manifest(cfg: Config, pipe: Pipeline, first_items, frames: list[int], n_frames: int) -> dict:
-    lo, hi = pipe.bounds()
-    w, h = cfg.render.resolution
-    fit_lo, fit_hi = lo, hi
-    verts = [it.surface.vertices for it in first_items if it.surface is not None]
-    if cfg.camera.fit == "surfaces" and verts:
+def camera_view(cfg: Config, bounds, items, geometry=()) -> tuple[dict, np.ndarray, np.ndarray]:
+    """
+    (view, fit_lo, fit_hi): the resolved camera in Blender coordinates (see
+    scene_math.frame_camera) and the physical box it is fitted to. Used by the
+    render and by the GUI preview.
+    """
+    fit_lo, fit_hi = bounds
+    verts = [it.surface.vertices for it in items if it.surface is not None and len(it.surface.vertices)]
+    if cfg.camera.fit == "scene":
+        verts += [g.vertices for g in geometry]
+    if cfg.camera.fit in ("scene", "surfaces") and verts:
         allv = np.vstack(verts)
         fit_lo, fit_hi = allv.min(axis=0), allv.max(axis=0)
-    view = frame_camera(cfg.camera, fit_lo, fit_hi, w, h)
+    w, h = cfg.render.resolution
+    return frame_camera(cfg.camera, fit_lo, fit_hi, w, h), fit_lo, fit_hi
+
+
+def build_manifest(cfg: Config, pipe: Pipeline, first_items, frames: list[int], n_frames: int,
+                   geometry: list[GeometryItem] = ()) -> dict:
+    lo, hi = pipe.bounds()
+    view, fit_lo, fit_hi = camera_view(cfg, (lo, hi), first_items, geometry)
     up = cfg.camera.up_axis
     lights = []
     if cfg.lighting.preset == "studio":
@@ -79,8 +92,10 @@ def build_manifest(cfg: Config, pipe: Pipeline, first_items, frames: list[int], 
         surfaces.append({"name": base if names[base] == 1 else f"{base}_{names[base]}",
                          "color": list(it.color), "alpha": it.alpha, "material": dict(it.material),
                          "layer": it.layer_index, "sign": it.sign, "level_abs": it.level_abs})
+    geo = [{"name": "Geo_" + _safe(g.name), "display": g.display, "color": list(g.color), "alpha": g.alpha,
+            "grid_spacing": g.grid_spacing, "roughness": g.roughness} for g in geometry]
     return {"n_frames": n_frames, "frames": frames, "camera": view, "lights": lights,
-            "surfaces": surfaces, "bounds": [lo, hi]}
+            "surfaces": surfaces, "geometry": geo, "bounds": [lo, hi]}
 
 
 class _BlenderProcess:
@@ -169,7 +184,9 @@ def _render_frames(cfg, pipe, times, frames, run_dir: Path, exe: str, verbose: b
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir()
     first = pipe.frame(times[frames[0]])
-    exchange.write_manifest(work, build_manifest(cfg, pipe, first, frames, len(times)))
+    geometry = build_geometry(cfg, pipe, log=log)
+    exchange.write_geometry(work, [(g.vertices, g.faces) for g in geometry])
+    exchange.write_manifest(work, build_manifest(cfg, pipe, first, frames, len(times), geometry))
     exchange.write_frame(work, frames[0], [it.surface for it in first])
 
     proc = _BlenderProcess(exe, work, run_dir, verbose, log)
@@ -200,7 +217,7 @@ def _render_frames(cfg, pipe, times, frames, run_dir: Path, exe: str, verbose: b
 def _finish(cfg: Config, run_dir: Path, n_frames: int, log) -> Path:
     pngs = sorted(run_dir.glob("frame_*.png"))
     if n_frames == 1 and len(pngs) == 1:
-        image = run_dir.with_suffix(".png")
+        image = run_dir.parent / (run_dir.name + ".png")
         shutil.move(str(pngs[0]), image)
         shutil.move(str(run_dir / "config.json"), run_dir.parent / f"{run_dir.name}_config.json")
         if not any(run_dir.iterdir()):
@@ -223,7 +240,7 @@ def make_video(run_dir: Path, fps: int, ffmpeg: str = "ffmpeg", log=print) -> Pa
     if exe is None:
         log("[isoblend] ffmpeg not found — frames kept, no video (install ffmpeg or set output.ffmpeg)")
         return None
-    video = run_dir.with_suffix(".mp4")
+    video = run_dir.parent / (run_dir.name + ".mp4")
     cmd = [exe, "-y", "-loglevel", "error", "-r", str(fps), "-i", str(run_dir / "frame_%04d.png"),
            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-color_range", "2", "-filter_complex",
            "[0:v]split[fg][bg];[bg]drawbox=c=white:t=fill[wb];[wb][fg]overlay=format=auto,"

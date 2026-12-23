@@ -18,20 +18,27 @@ from isoblend.config.schema import (
     Config,
     ConfigError,
     CoordinatesConfig,
+    GeometryConfig,
+    GeometryStyle,
     IsosurfaceLayer,
     LightingConfig,
     OutputConfig,
     RenderConfig,
     SamplingConfig,
     SourceConfig,
+    StepImport,
     SurfacesConfig,
     SymmetryConfig,
 )
 
 __all__ = ["SCHEMA_VERSION", "AnimationConfig", "CameraConfig", "Config", "ConfigError",
-           "CoordinatesConfig", "IsosurfaceLayer", "LightingConfig", "OutputConfig", "RenderConfig",
-           "SamplingConfig", "SourceConfig", "SurfacesConfig", "SymmetryConfig", "config_from_dict",
-           "config_to_dict", "load_config", "save_config"]
+           "CoordinatesConfig", "GeometryConfig", "GeometryStyle", "IsosurfaceLayer", "LightingConfig",
+           "OutputConfig", "RenderConfig", "SamplingConfig", "SourceConfig", "StepImport", "SurfacesConfig",
+           "SymmetryConfig", "config_from_dict", "config_to_dict", "load_config", "save_config"]
+
+
+# keys of removed features: ignored, so that older configs still load
+RETIRED = {"camera": ("zoom_percent", "zoom_frames")}
 
 
 def _expand_env(obj):
@@ -63,6 +70,8 @@ def _build(cls, data, where: str):
     kwargs = {}
     for key, value in data.items():
         if key.startswith("_"):          # "_comment" etc. are allowed and ignored
+            continue
+        if key in RETIRED.get(where, ()):
             continue
         if key not in names:
             hint = difflib.get_close_matches(key, names, n=1)
@@ -102,6 +111,13 @@ def config_from_dict(raw: dict, base_dir: str | Path | None = None) -> Config:
         for src in cfg.sources.values():
             if src.path and not os.path.isabs(src.path):
                 src.path = str((Path(base_dir) / src.path).resolve())
+        g = cfg.geometry
+        for attr in ("mesh", "boundary_names"):
+            if getattr(g, attr) and not os.path.isabs(getattr(g, attr)):
+                setattr(g, attr, str((Path(base_dir) / getattr(g, attr)).resolve()))
+        for st in g.step:
+            if st.path and not os.path.isabs(st.path):
+                st.path = str((Path(base_dir) / st.path).resolve())
         if not os.path.isabs(cfg.output.dir):
             cfg.output.dir = str((Path(base_dir) / cfg.output.dir).resolve())
     return cfg.validate()
