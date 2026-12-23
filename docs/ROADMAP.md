@@ -63,5 +63,5 @@ using the same core as the render.
 
 ## Phase 6 — release
 
-Docs, small synthetic example data, licence, tagged release; blender-tsb-viz
+Docs, small synthetic example data, tagged release; blender-tsb-viz
 depends on isoblend.

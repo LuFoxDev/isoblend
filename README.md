@@ -101,3 +101,15 @@ pytest
 # Optional: integration tests against a FELiCS test-case checkout
 ISOBLEND_FELICS_TESTS=/path/to/felics-tests pytest
 ```
+
+## License
+
+Copyright (C) 2026 Lukas Maximilian Fuchs
+
+isoblend is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version (`GPL-3.0-or-later`). It comes without any warranty; see
+[LICENSE](LICENSE) for details.
+
+Images and videos you make with isoblend are not covered by this license.
