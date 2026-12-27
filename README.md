@@ -3,8 +3,8 @@
 </h1>
 
 <p align="center">
-  Ray-traced isosurface images and videos of flow fields and flow modes, rendered with
-  <a href="https://www.blender.org">Blender</a>.
+  Ray-traced isosurface images and videos of 2D and 3D fields, rendered with
+  <a href="https://www.blender.org">Blender</a>. This tool was created specifically to work with results from the software <a href="https://gitlab.com/felics-group/FELiCS">FELiCS</a> but it also works with other data.  
 </p>
 
 ## What you can use it for
@@ -23,7 +23,7 @@ and render from the command line. You don't need to know Blender.
 
 | Input | Formats |
 |---|---|
-| Flow data | [FELiCS](#felics-cases) modes (`.xmf`/`.h5`, legacy `.h5`), `.vtu` (real, or complex as `name_real`/`name_imag` pairs) |
+| Flow data | [FELiCS](#felics-cases) modes (`.xmf`/`.h5`), `.vtu` |
 | Geometry (optional) | gmsh `.msh`, STEP |
 
 ## Installation
