@@ -89,6 +89,7 @@ def _stylesheet(t: dict) -> str:
     QLabel[role="title"] {{ font-size: 22pt; font-weight: 600; }}
     QLabel[role="subtitle"] {{ color: {t['muted']}; font-size: 11pt; }}
     QLabel[role="muted"] {{ color: {t['muted']}; }}
+    QLabel[role="alert"] {{ color: {t['danger']}; font-weight: 600; }}
     QLabel[role="section"] {{ color: {t['muted']}; font-size: 8.5pt; font-weight: 600;
                               letter-spacing: 1px; }}
     QLabel[role="filename"] {{ font-size: 11pt; font-weight: 600; }}

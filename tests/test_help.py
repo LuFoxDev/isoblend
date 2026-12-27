@@ -9,7 +9,7 @@ import pytest
 
 import isoblend
 from isoblend import help as help_texts
-from isoblend.materials import PARAMETERS, PRESETS
+from isoblend.materials import GEOMETRY_PARAMETERS, GEOMETRY_PRESETS, PARAMETERS, PRESETS
 
 PAGES = Path(isoblend.__file__).parent / "gui" / "pages.py"
 # row labels made of variables or shown under another name
@@ -43,7 +43,7 @@ def cards() -> dict[str, list[str]]:
 
 def test_sections_match_the_cards():
     assert set(cards()) == set(help_texts.load())
-    assert len(cards()) == 22
+    assert len(cards()) == 23
 
 
 @pytest.mark.parametrize("key", sorted(cards()))
@@ -57,8 +57,11 @@ def test_every_option_is_explained(key):
 def test_material_parameters():
     """Every parameter of a preset can be edited and is explained."""
     body = help_texts.load()["material-options"].body
-    assert {k for p in PRESETS.values() for k in p} == set(PARAMETERS)
-    assert not [p.label for p in PARAMETERS.values() if f"### {p.label}\n" not in body]
+    used = {k for p in PRESETS.values() for k in p}
+    assert used | {k for p in GEOMETRY_PRESETS.values() for k in p} == set(PARAMETERS)
+    assert not [k for k in used if f"### {PARAMETERS[k].label}\n" not in body]
+    body = help_texts.load()["geometry-material"].body
+    assert not [k for k in GEOMETRY_PARAMETERS if f"### {PARAMETERS[k].label}\n" not in body]
 
 
 def test_parse_reports_duplicates():

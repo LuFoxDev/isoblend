@@ -33,6 +33,7 @@ from isoblend.geometry.shapes import (
     revolve,
 )
 from isoblend.geometry.step import gmsh_available, read_step
+from isoblend.materials import geometry_material
 
 __all__ = ["DISPLAYS", "Boundary", "GeometryItem", "build_geometry", "default_display", "gmsh_available",
            "list_boundaries", "read_boundary_names", "read_mesh_boundaries", "read_step", "style_of"]
@@ -49,7 +50,7 @@ class GeometryItem:
     color: tuple
     alpha: float
     grid_spacing: float | None
-    roughness: float | None
+    material: dict                   # all parameters of the display
     vertices: np.ndarray             # physical coordinates
     faces: np.ndarray
 
@@ -194,7 +195,8 @@ def build_geometry(cfg: Config, pipeline, log=print) -> list[GeometryItem]:
         # clipping leaves unused vertices, which would widen the camera fit
         used, f = np.unique(np.asarray(f, np.int64), return_inverse=True)
         v, f = np.asarray(v, float)[used], f.reshape(-1, 3)
-        items.append(GeometryItem(name, style.display, color, style.alpha, spacing, style.roughness, v, f))
+        material = geometry_material(style.display, style.material, style.roughness)
+        items.append(GeometryItem(name, style.display, color, style.alpha, spacing, material, v, f))
 
     try:
         boundaries = list_boundaries(cfg, log=log)
@@ -213,7 +215,8 @@ def build_geometry(cfg: Config, pipeline, log=print) -> list[GeometryItem]:
     for st in g.step:
         bodies = read_step(st.path, st.scale, st.offset, st.mesh_size)
         for name, v, f in bodies:
-            style = st.bodies.get(name) or GeometryStyle(display=st.display, color=st.color, alpha=st.alpha)
+            style = st.bodies.get(name) or GeometryStyle(
+                display=st.display, color=st.color, alpha=st.alpha, material=st.material)
             mesh = _finish_triangles(cfg, v, f, lo, hi, sym)
             if mesh is not None:
                 add(name, style, *mesh)

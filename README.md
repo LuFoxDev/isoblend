@@ -143,8 +143,9 @@ The GUI opens data files, FELiCS settings `.json` files and saved configs.
 
 - **Preview** runs the same pipeline as the render at a reduced sampling
   resolution, with a frame slider over the period.
-- ***Render view*** shows what the render camera will see; ***Use this view***
-  makes the current preview view the render camera.
+- ***Show Render view*** shows what the render camera will see; ***Use this view
+  as Render view*** makes the current preview view the render camera. A red
+  warning next to the buttons tells you when the two differ.
 - ***Quick render*** and ***Render*** start Blender and show the frames as they
   come in. The *Preview* and *Render* tabs switch between the two views.
 - **?** in the corner of a box explains its options. The texts are in
@@ -217,6 +218,10 @@ Any further key overrides a preset value, e.g. `"roughness"`.
 - `display` is `solid`, `solid_grid` (metal with grid lines), `glass` or `empty`
   (hidden). Boundaries you don't list get a default from their name: walls
   solid, in-/outflow and far field hidden.
+- `material` changes the look of a boundary or CAD file, e.g.
+  `"material": {"roughness": 0.5, "metallic": 0}`. The options per display are
+  explained in the GUI and listed in
+  [src/isoblend/materials.py](src/isoblend/materials.py).
 - Without a mesh, the outline of the data mesh is used, with bodies inside the
   domain shown solid.
 - 2D boundaries are extruded along z (`cartesian2d`, with end caps on bodies) or
@@ -250,6 +255,13 @@ pytest
 To also run the integration tests, set `ISOBLEND_FELICS_TESTS` to a checkout of
 the FELiCS test cases.
 
+## Acknowledgement
+
+If you use an image or video made with isoblend, for example in a paper, a talk
+or on a website, I kindly ask you to acknowledge this repository:
+
+> Rendered with isoblend (https://github.com/LuFoxDev/isoblend)
+
 ## License
 
 Copyright (C) 2026 Lukas Maximilian Fuchs
@@ -260,4 +272,5 @@ Foundation, either version 3 of the License, or (at your option) any later
 version (`GPL-3.0-or-later`). It comes without any warranty; see
 [LICENSE](LICENSE) for details.
 
-Images and videos you make with isoblend are not covered by this license.
+Images and videos you make with isoblend are not covered by this license. The
+[acknowledgement](#acknowledgement) is a request, not a license condition.

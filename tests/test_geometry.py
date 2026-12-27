@@ -19,6 +19,7 @@ from isoblend.geometry.shapes import (
     nice_spacing,
     revolve,
 )
+from isoblend.materials import GEOMETRY_PRESETS
 
 
 def _area(v, f):
@@ -116,12 +117,15 @@ def test_build_geometry_cartesian2d_from_data_outline(tmp_path):
     raw = {"source": {"path": str(path)}, "coordinates": {"system": "cartesian2d", "wavenumber": 2.0},
            "sampling": {"resolution": [30, 30, 10], "crop": {"x": [-2.0, 2.5]}},
            "isosurfaces": [{"field": "ux", "levels": [0.3], "mode": "dual"}], "animation": {"frames": 1},
-           "geometry": {"boundaries": {"body 1": {"display": "solid_grid"}}}}
+           "geometry": {"boundaries": {"body 1": {"display": "solid_grid", "roughness": 0.6,
+                                                    "material": {"metallic": 0.1, "ior": 2.0}}}}}
     cfg = config_from_dict(raw, base_dir=tmp_path)
     assert [style_of(cfg, b).display for b in list_boundaries(cfg)] == ["empty", "solid_grid"]
     pipe = Pipeline(cfg, log=lambda *a: None).load()
     (item,) = build_geometry(cfg, pipe, log=lambda *a: None)
     assert item.display == "solid_grid" and item.grid_spacing > 0
+    # preset < roughness < material; parameters of other displays are left out
+    assert item.material == {**GEOMETRY_PRESETS["solid_grid"], "roughness": 0.6, "metallic": 0.1}
     lo, hi = pipe.bounds()
     assert np.allclose(item.vertices[:, 2].min(), lo[2]) and np.allclose(item.vertices[:, 2].max(), hi[2])
     assert np.allclose(np.linalg.norm(item.vertices[:, :2], axis=1).max(), 0.5)

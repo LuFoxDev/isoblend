@@ -429,6 +429,74 @@ Reads `.step`, `.stp`, `.iges`, `.igs` or `.brep`. The coordinates of the CAD fi
 
 If a body does not appear, the scale is the most common reason: with *Cut the geometry to the sampled box* switched on, everything outside the box is removed.
 
+## Material options {#geometry-material}
+
+Details of the material of one boundary or CAD file. Which options there are depends on its *Display*; choosing another display starts with the values of that display. The preview does not show them; use *Quick render*.
+
+### Object
+
+The boundary or CAD file to edit. Hidden ones are not listed.
+
+### Roughness
+
+0 gives sharp, mirror-like reflections, 1 a completely matt surface. For glass, higher values make it look frosted.
+
+### Metallic
+
+1 is metal, which reflects in its own colour, 0 is plastic or paint. For plain matt walls use 0 with a high *Roughness*.
+
+### Specular
+
+Strength of the reflections on non-metallic surfaces. 0.5 is typical for plastic.
+
+### Brushing
+
+Stretches the reflections along a direction, as on brushed metal. 0 switches it off.
+
+### Brushing direction
+
+Turns the brushed reflections. 0 to 1 is one full turn.
+
+### Clear coat
+
+Strength of a thin glossy layer on top, like car paint.
+
+### Coat roughness
+
+Roughness of that layer. 0 is polished.
+
+### Grid line width
+
+Width of the grid lines as a fraction of the grid spacing (*Solid + grid* only).
+
+### Grid line brightness
+
+Brightness of the grid lines relative to the colour of the surface. 0 is black, 1 makes them invisible (*Solid + grid* only).
+
+### Transmission
+
+How much light passes through the glass. 0 is opaque, 1 is fully clear.
+
+### Refractive index
+
+How strongly the glass bends light. Glass 1.45 to 1.5. At 1 there is no refraction, so the flow behind is not distorted.
+
+### Shadow tint
+
+How much the shadow of the glass takes on its colour. 0 is neutral grey.
+
+### Shadow density
+
+Darkness of the shadow of the glass. 0 casts almost no shadow, 1 a black one.
+
+### Reset
+
+Restores the original values of the display for this object.
+
+### Apply to all with this display
+
+Copies the values to all objects with the same display.
+
 # Animation
 
 ## Time {#time}
@@ -468,7 +536,7 @@ Additional phase shift in degrees. 90 shifts by a quarter period and 180 swaps t
 
 ## Camera {#camera}
 
-Every change is shown in the preview immediately. The preview shows the full rendered image, plus some extra space at the top and bottom or at the sides, because its shape differs from that of the image. You can turn the preview with the mouse without changing the render; *Render view* below the preview returns to the render camera.
+Every change is shown in the preview immediately. The preview shows the full rendered image, plus some extra space at the top and bottom or at the sides, because its shape differs from that of the image. You can turn the preview with the mouse without changing the render; *Show Render view* below the preview returns to the render camera, and *Use this view as Render view* renders from the view you see. As long as the two differ, a red warning is shown next to these buttons. The automatic camera follows the scene, so the warning also appears when, for example, a new level changes the size of the isosurfaces.
 
 ### View
 

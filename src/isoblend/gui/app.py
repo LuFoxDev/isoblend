@@ -228,6 +228,8 @@ class MainWindow(QMainWindow):
         self.dark = theme.system_is_dark()
         theme.set_scale(_settings().value("text_scale", 1.0, float))
         self.help_panel: HelpPanel | None = None
+        self._render_view: dict | None = None      # what the render camera sees (physical coordinates)
+        self._framed_first = True                  # … found from the first frame, as in the render
         self.blender_exe = _settings().value("blender_exe", "", str) or None
         self.blender_label = QLabel("looking for Blender …")
         self.blender_label.setProperty("role", "muted")
@@ -385,10 +387,15 @@ class MainWindow(QMainWindow):
         self.auto.setToolTip("Update the preview after every change")
         upd = QPushButton("Update")
         upd.clicked.connect(self.update_preview)
-        reset = QPushButton("Render view")
+        self.view_warning = QLabel("⚠ Not the Render view")
+        self.view_warning.setProperty("role", "alert")
+        self.view_warning.setToolTip("The preview shows another view than the one that will be rendered")
+        self.view_warning.hide()
+        self.preview.view_moved.connect(self._show_view_warning)
+        reset = QPushButton("Show Render view")
         reset.setToolTip("Show the view the render camera will use")
         reset.clicked.connect(self.view_changed)
-        use = QPushButton("Use this view")
+        use = QPushButton("Use this view as Render view")
         use.setToolTip("Render from the current preview view")
         use.clicked.connect(self.use_preview_camera)
         for w in (self.play, self.slider, self.frame_label):
@@ -398,6 +405,10 @@ class MainWindow(QMainWindow):
         for w in (self.res_combo, self.auto, upd):
             ctl.addWidget(w)
         ctl.addStretch(1)
+        vl.addLayout(ctl)
+        ctl = QHBoxLayout()                        # own row: the warning must not widen the window
+        ctl.addStretch(1)
+        ctl.addWidget(self.view_warning)
         ctl.addWidget(reset)
         ctl.addWidget(use)
         vl.addLayout(ctl)
@@ -414,6 +425,8 @@ class MainWindow(QMainWindow):
         right.addWidget(self.tabs)
         right.setSizes([700, 170])
         split.addWidget(right)
+        split.setStretchFactor(0, 0)               # a larger window enlarges the preview
+        split.setStretchFactor(1, 1)
         split.setSizes([theme.scaled(640), 860])
         lay.addWidget(split, 1)
         self.nav.setCurrentRow(0)
@@ -594,6 +607,8 @@ class MainWindow(QMainWindow):
         self.engine.invalidate()
         self._boundaries = None
         self.last_result = None
+        self._render_view = None
+        self._show_view_warning()
         self._data_id += 1              # a preview still running for the previous data is dropped
         self._dirty = True
         self.play.setChecked(False)
@@ -790,6 +805,8 @@ class MainWindow(QMainWindow):
         self.preview.show_result(res)
         if not self.preview.has_view:
             self.view_changed()
+        else:                                      # an automatic camera follows the scene
+            self._compare_views()
         n = sum(1 for it in res.items if it.surface is not None)
         self.set_status(f"{n} isosurface(s), {len(res.geometry)} geometry object(s)", "ok")
         self.pages[2].norm_info.setText(self.norm_info(self.pages[2].current))
@@ -820,6 +837,8 @@ class MainWindow(QMainWindow):
     def _frames_progress(self) -> None:
         if self.last_result is not None:
             self._frame_text(self.last_result)
+            if not self._framed_first and self.engine.stored(0) is not None:
+                self._compare_views()
 
     def _preview_failed(self, err: str) -> None:
         self._busy = False
@@ -904,7 +923,9 @@ class MainWindow(QMainWindow):
 
         try:
             cfg = config_from_dict(self.raw, base_dir=self.base_dir)
-            return cfg, camera_view(cfg, res.bounds, res.items, res.geometry)[0]
+            first = self.engine.stored(0)          # the render frames its first image, not the one shown
+            self._framed_first = first is not None or res.frame == 0
+            return cfg, camera_view(cfg, res.bounds, res.items if first is None else first, res.geometry)[0]
         except (ConfigError, TypeError, ValueError):
             return None
 
@@ -928,7 +949,26 @@ class MainWindow(QMainWindow):
             cfg, view = found
             self.preview.render_size = tuple(cfg.render.resolution)
             self.preview.apply_camera(cfg.camera, view)
+        self._compare_views()
         self.pages[5].show_camera()
+
+    def _compare_views(self) -> None:
+        """Find the view of the render again, and warn if the preview shows another one."""
+        from isoblend.scene_math import from_blender
+
+        found = self._camera_view()
+        self._render_view = None
+        if found is not None:
+            cfg, view = found
+            self._render_view = {k: from_blender(view[k], cfg.camera.up_axis) for k in ("location", "target", "up")}
+            self._render_view.update(ortho_scale=view["ortho_scale"], fov_deg=cfg.camera.fov_deg)
+        self._show_view_warning()
+
+    def _show_view_warning(self) -> None:
+        from isoblend.scene_math import same_view
+
+        self.view_warning.setVisible(self._render_view is not None and self.preview.has_view
+                                     and not same_view(self.preview.shown_view(), self._render_view))
 
     def use_preview_camera(self) -> None:
         if self.last_result is None:

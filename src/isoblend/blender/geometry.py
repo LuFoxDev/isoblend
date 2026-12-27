@@ -5,6 +5,8 @@ Geometry objects and their materials (bpy).
   solid_grid  the same with etched grid lines (spacing in data units, lines on
               the two axes in the surface's plane, anchored at 0)
   glass       clear refractive glass with tinted shadows
+
+The parameters of each are in isoblend.materials.GEOMETRY_PRESETS.
 """
 
 from __future__ import annotations
@@ -16,8 +18,6 @@ import numpy as np
 
 from isoblend.blender.materials import _set
 from isoblend.blender.meshes import set_mesh
-
-LINE_FRACTION = 0.06              # grid line width / spacing
 
 
 def _new_material(name: str, alpha: float, refractive: bool):
@@ -37,12 +37,20 @@ def _new_material(name: str, alpha: float, refractive: bool):
     return mat, nodes, mat.node_tree.links, nodes.new("ShaderNodeOutputMaterial")
 
 
-def _metal(nodes, links, color, roughness):
+def _coat(bsdf, s):
+    _set(bsdf, ("Coat Weight", "Clearcoat"), float(s["coat"]))
+    _set(bsdf, ("Coat Roughness", "Clearcoat Roughness"), float(s["coat_roughness"]))
+
+
+def _metal(nodes, links, color, s):
     bsdf = nodes.new("ShaderNodeBsdfPrincipled")
     _set(bsdf, ("Base Color",), tuple(color))
-    _set(bsdf, ("Metallic",), 0.85)
-    _set(bsdf, ("Roughness",), roughness)
-    _set(bsdf, ("Anisotropic",), 0.5)
+    _set(bsdf, ("Metallic",), float(s["metallic"]))
+    _set(bsdf, ("Roughness",), float(s["roughness"]))
+    _set(bsdf, ("Specular IOR Level", "Specular"), float(s["specular"]))
+    _set(bsdf, ("Anisotropic",), float(s["anisotropy"]))
+    _set(bsdf, ("Anisotropic Rotation",), float(s["anisotropy_rotation"]))
+    _coat(bsdf, s)
     tangent = nodes.new("ShaderNodeCombineXYZ")           # brushed along Blender x
     tangent.inputs["X"].default_value = 1.0
     if "Tangent" in bsdf.inputs:
@@ -63,8 +71,11 @@ def _math(nodes, links, op, a, b=None):
     return n.outputs["Value"]
 
 
-def _grid_mask(nodes, links, spacing: float):
-    """1 on grid lines of the two axes lying in the surface (triplanar by the normal), else 0."""
+def _grid_mask(nodes, links, spacing: float, width: float):
+    """
+    1 on grid lines of the two axes lying in the surface (triplanar by the normal), else 0.
+    width: line width / spacing.
+    """
     coord = nodes.new("ShaderNodeTexCoord")
     geo = nodes.new("ShaderNodeNewGeometry")
     sep_p = nodes.new("ShaderNodeSeparateXYZ")
@@ -78,7 +89,7 @@ def _grid_mask(nodes, links, spacing: float):
         scaled = _math(nodes, links, "DIVIDE", sep_p.outputs[axis], spacing)
         f = _math(nodes, links, "FRACT", _math(nodes, links, "ADD", scaled, 0.5))
         dist = _math(nodes, links, "ABSOLUTE", _math(nodes, links, "SUBTRACT", f, 0.5))
-        on_line = _math(nodes, links, "LESS_THAN", dist, LINE_FRACTION / 2.0)
+        on_line = _math(nodes, links, "LESS_THAN", dist, width / 2.0)
         # lines of this axis only where the surface extends along it
         along = _math(nodes, links, "LESS_THAN", _math(nodes, links, "ABSOLUTE", sep_n.outputs[axis]), 0.9)
         m = _math(nodes, links, "MULTIPLY", on_line, along)
@@ -88,18 +99,21 @@ def _grid_mask(nodes, links, spacing: float):
 
 def make_geometry_material(spec: dict):
     display, color, alpha = spec["display"], tuple(spec["color"]), float(spec["alpha"])
-    rough = spec.get("roughness")
+    s = spec["material"]
     mat, nodes, links, out = _new_material(f"{spec['name']}Mat", alpha, display == "glass")
     if display == "glass":
         bsdf = nodes.new("ShaderNodeBsdfPrincipled")
         _set(bsdf, ("Base Color",), color)
-        _set(bsdf, ("Roughness",), 0.02 if rough is None else rough)
-        _set(bsdf, ("IOR",), 1.45)
-        _set(bsdf, ("Transmission Weight", "Transmission"), 1.0)
+        _set(bsdf, ("Roughness",), float(s["roughness"]))
+        _set(bsdf, ("IOR",), float(s["ior"]))
+        _set(bsdf, ("Transmission Weight", "Transmission"), float(s["transmission"]))
+        _coat(bsdf, s)
         surface = bsdf.outputs["BSDF"]
         # shadow rays pass through, slightly tinted: no black shadow under glass walls
         transp = nodes.new("ShaderNodeBsdfTransparent")
-        transp.inputs["Color"].default_value = tuple(0.85 + 0.15 * c for c in color[:3]) + (1.0,)
+        tint, density = float(s["shadow_tint"]), float(s["shadow_density"])
+        transp.inputs["Color"].default_value = tuple(
+            (1.0 - density) * ((1.0 - tint) + tint * c) for c in color[:3]) + (1.0,)
         path = nodes.new("ShaderNodeLightPath")
         mix = nodes.new("ShaderNodeMixShader")
         links.new(path.outputs["Is Shadow Ray"], mix.inputs[0])
@@ -107,13 +121,13 @@ def make_geometry_material(spec: dict):
         links.new(transp.outputs["BSDF"], mix.inputs[2])
         surface = mix.outputs["Shader"]
     else:
-        r = 0.3 if rough is None else rough
-        surface = _metal(nodes, links, color, r)
+        surface = _metal(nodes, links, color, s)
         if display == "solid_grid":
-            line_color = tuple(0.35 * c for c in color[:3]) + (1.0,)
-            line = _metal(nodes, links, line_color, r)
+            line_color = tuple(float(s["line_brightness"]) * c for c in color[:3]) + (1.0,)
+            line = _metal(nodes, links, line_color, s)
             mix = nodes.new("ShaderNodeMixShader")
-            links.new(_grid_mask(nodes, links, float(spec["grid_spacing"])), mix.inputs[0])
+            mask = _grid_mask(nodes, links, float(spec["grid_spacing"]), float(s["line_width"]))
+            links.new(mask, mix.inputs[0])
             links.new(surface, mix.inputs[1])
             links.new(line, mix.inputs[2])
             surface = mix.outputs["Shader"]

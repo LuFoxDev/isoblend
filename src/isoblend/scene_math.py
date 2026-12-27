@@ -157,6 +157,28 @@ def frame_camera(cam, bounds_lo, bounds_hi, width: int, height: int) -> dict:
     return {"location": location, "target": target, "up": true_up, "ortho_scale": ortho}
 
 
+def same_view(a: dict, b: dict, tol: float = 1e-3) -> bool:
+    """
+    Whether two cameras show the same image. Cameras are {"location", "target",
+    "up", "ortho_scale" (None: perspective), "fov_deg"} in the same coordinates;
+    lengths are compared relative to the distance or the visible width.
+    """
+    if (a["ortho_scale"] is None) != (b["ortho_scale"] is None):
+        return False
+    _, ua, ba = camera_basis(a["location"], a["target"], a["up"])
+    rb, ub, bb = camera_basis(b["location"], b["target"], b["up"])
+    if max(np.linalg.norm(ba - bb), np.linalg.norm(ua - ub)) > tol:
+        return False
+    shift = np.asarray(a["location"], float) - np.asarray(b["location"], float)
+    if a["ortho_scale"] is not None:              # moving along the view does not change the image
+        size = float(b["ortho_scale"])
+        moved = np.hypot(shift @ rb, shift @ ub)
+        return bool(abs(a["ortho_scale"] - size) <= tol * size and moved <= tol * size)
+    dist = np.linalg.norm(np.asarray(b["location"], float) - np.asarray(b["target"], float))
+    same_fov = abs(a["fov_deg"] - b["fov_deg"]) <= tol * b["fov_deg"]
+    return bool(same_fov and np.linalg.norm(shift) <= tol * dist)
+
+
 def studio_lights(location, target, radius: float, intensity: float = 1.0) -> list[dict]:
     """
     Key / fill / rim area lights (Blender coordinates) placed around the view

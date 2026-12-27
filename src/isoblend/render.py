@@ -93,7 +93,7 @@ def build_manifest(cfg: Config, pipe: Pipeline, first_items, frames: list[int], 
                          "color": list(it.color), "alpha": it.alpha, "material": dict(it.material),
                          "layer": it.layer_index, "sign": it.sign, "level_abs": it.level_abs})
     geo = [{"name": "Geo_" + _safe(g.name), "display": g.display, "color": list(g.color), "alpha": g.alpha,
-            "grid_spacing": g.grid_spacing, "roughness": g.roughness} for g in geometry]
+            "grid_spacing": g.grid_spacing, "material": g.material} for g in geometry]
     return {"n_frames": n_frames, "frames": frames, "camera": view, "lights": lights,
             "surfaces": surfaces, "geometry": geo, "bounds": [lo, hi]}
 

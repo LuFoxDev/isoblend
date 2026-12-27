@@ -1,9 +1,10 @@
 """
-Isosurface material presets and their parameters (bpy-free: shared by the GUI
-and isoblend.blender.materials, which builds the shaders).
+Material presets and their parameters (bpy-free: shared by the GUI and
+isoblend.blender.materials / geometry, which build the shaders).
 
 A layer's "material" is {"preset": name, <parameter>: value, ...}; parameters
-not given take the value of the preset.
+not given take the value of the preset. For geometry the display ("solid",
+"solid_grid", "glass") is the preset, and "material" holds parameters only.
 """
 
 from __future__ import annotations
@@ -22,6 +23,26 @@ PRESETS: dict[str, dict] = {
         "thin_film_thickness": 0.0, "shadow_tint": 0.35, "shadow_density": 0.12,
     },
 }
+
+_METAL = {"roughness": 0.3, "metallic": 0.85, "specular": 0.5, "anisotropy": 0.5, "anisotropy_rotation": 0.0,
+          "coat": 0.0, "coat_roughness": 0.05}
+# by display of a boundary / CAD body
+GEOMETRY_PRESETS: dict[str, dict] = {
+    "solid": dict(_METAL),
+    "solid_grid": {**_METAL, "line_width": 0.06, "line_brightness": 0.35},
+    "glass": {"roughness": 0.02, "transmission": 1.0, "ior": 1.45, "coat": 0.0, "coat_roughness": 0.05,
+              "shadow_tint": 0.15, "shadow_density": 0.0},
+}
+GEOMETRY_PARAMETERS = tuple(dict.fromkeys(k for p in GEOMETRY_PRESETS.values() for k in p))
+
+
+def geometry_material(display: str, material: dict | None = None, roughness: float | None = None) -> dict:
+    """All parameters of a display: its preset, then the "roughness" of the style, then its "material"."""
+    out = dict(GEOMETRY_PRESETS[display])
+    if roughness is not None:
+        out["roughness"] = roughness
+    out.update({k: v for k, v in (material or {}).items() if k in out})
+    return out
 
 
 @dataclass(frozen=True)
@@ -51,4 +72,6 @@ PARAMETERS: dict[str, Parameter] = {
     "thin_film_thickness": Parameter("Thin film (nm)", hi=2000.0, decimals=0, step=50.0),
     "shadow_tint": Parameter("Shadow tint"),
     "shadow_density": Parameter("Shadow density"),
+    "line_width": Parameter("Grid line width", lo=0.005, hi=0.5, decimals=3, step=0.01),
+    "line_brightness": Parameter("Grid line brightness"),
 }

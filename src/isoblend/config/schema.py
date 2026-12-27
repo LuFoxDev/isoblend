@@ -28,6 +28,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from dataclasses import field as _field
 
+from isoblend.materials import GEOMETRY_PARAMETERS
+
 SCHEMA_VERSION = 1
 
 COORDINATE_SYSTEMS = ("cartesian3d", "cartesian2d", "cylindrical")
@@ -66,6 +68,15 @@ def _choice(where: str, value, options) -> None:
 def _range2(where: str, value) -> None:
     if value is not None and (not isinstance(value, (list, tuple)) or len(value) != 2):
         raise ConfigError(f"{where}: expected [min, max], got {value!r}")
+
+
+def _geometry_material(where: str, material) -> None:
+    if not isinstance(material, dict):
+        raise ConfigError(f"{where}: expected an object, got {type(material).__name__}")
+    for key, value in material.items():
+        _choice(f"{where} key", key, GEOMETRY_PARAMETERS)
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ConfigError(f"{where}.{key}: expected a number, got {value!r}")
 
 
 @dataclass
@@ -358,8 +369,11 @@ class GeometryStyle:
     alpha: float = 1.0
     grid_spacing: float | None = None        # solid_grid, physical units; None = automatic
     roughness: float | None = None
+    # parameters of isoblend.materials.GEOMETRY_PRESETS[display]; those of other displays are ignored
+    material: dict = _field(default_factory=dict)
 
     def validate(self, where: str) -> None:
+        _geometry_material(f"{where}.material", self.material)
         _choice(f"{where}.display", self.display, GEOMETRY_DISPLAYS)
         if not 0.0 <= self.alpha <= 1.0:
             raise ConfigError(f"{where}.alpha must be in [0, 1]")
@@ -377,12 +391,14 @@ class StepImport:
     display: str = "glass"                   # style of bodies not listed in bodies
     color: list[float] | None = None
     alpha: float = 1.0
+    material: dict = _field(default_factory=dict)      # as in GeometryStyle
     bodies: dict[str, GeometryStyle] = _field(default_factory=dict)
     mesh_size: float | None = None           # tessellation edge length (file units); None = automatic
 
     def validate(self, where: str) -> None:
         if not self.path:
             raise ConfigError(f"{where}.path is required")
+        _geometry_material(f"{where}.material", self.material)
         _choice(f"{where}.display", self.display, GEOMETRY_DISPLAYS)
         if len(self.offset) != 3:
             raise ConfigError(f"{where}.offset must have 3 entries")

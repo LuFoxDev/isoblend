@@ -46,7 +46,7 @@ from isoblend.gui.widgets import (
     int_box,
     row,
 )
-from isoblend.materials import PARAMETERS, PRESETS
+from isoblend.materials import GEOMETRY_PARAMETERS, PARAMETERS, PRESETS, geometry_material
 
 DATA_FILTER = "Flow data (*.xmf *.xdmf *.h5 *.vtu);;All files (*)"
 CAD_FILTER = "CAD (*.step *.stp *.iges *.igs *.brep);;All files (*)"
@@ -64,6 +64,36 @@ DISPLAY_LABELS = {"solid": "Solid", "solid_grid": "Solid + grid", "glass": "Glas
 # ---------------------------------------------------------------------------
 # Data sources
 # ---------------------------------------------------------------------------
+
+def material_editors(form, keys, on_change) -> dict[str, QWidget]:
+    """One row per material parameter; on_change(key, value) is called after an edit."""
+    rows: dict[str, QWidget] = {}
+    for key in keys:
+        par = PARAMETERS[key]
+        if par.kind == "color":
+            w = ColorButton()
+            w.changed.connect(lambda v, k=key: on_change(k, v))
+        else:
+            w = float_box(par.lo, par.hi, par.decimals, par.step)
+            w.valueChanged.connect(lambda v, k=key: on_change(k, v))
+        rows[key] = w
+        form.addRow(par.label, w)
+    return rows
+
+
+def show_material(form, rows: dict[str, QWidget], values: dict) -> None:
+    """Fill in the values and hide the rows of parameters that are not in values."""
+    for key, w in rows.items():
+        form.setRowVisible(w, key in values)
+        if key not in values:
+            continue
+        w.blockSignals(True)
+        if isinstance(w, ColorButton):
+            w.set_rgba(values[key])
+        else:
+            w.setValue(float(values[key]))
+        w.blockSignals(False)
+
 
 class DataPage(Page):
     title = "Data"
@@ -509,16 +539,8 @@ class IsosurfacePage(Page):
 
         frame, form = card("Material options", "material-options")
         self.material_form = form
-        self.material_rows: dict[str, QWidget] = {}
-        for key, par in PARAMETERS.items():
-            if par.kind == "color":
-                w = ColorButton()
-                w.changed.connect(lambda v, k=key: self._material_option(k, v))
-            else:
-                w = float_box(par.lo, par.hi, par.decimals, par.step)
-                w.valueChanged.connect(lambda v, k=key: self._material_option(k, v))
-            self.material_rows[key] = w
-            form.addRow(par.label, w)
+        used = [k for k in PARAMETERS if any(k in p for p in PRESETS.values())]
+        self.material_rows = material_editors(form, used, self._material_option)
         reset = QPushButton("Reset to preset")
         reset.clicked.connect(lambda: (self._preset_changed(self.material.currentData()),
                                        self.changed.emit(f"isosurfaces.{self.current}.material")))
@@ -616,16 +638,7 @@ class IsosurfacePage(Page):
     def _show_material(self) -> None:
         mat = self._layer().get("material") or {}
         values = {**PRESETS.get(mat.get("preset", "default"), {}), **mat}
-        for key, w in self.material_rows.items():
-            self.material_form.setRowVisible(w, key in values)
-            if key not in values:
-                continue
-            w.blockSignals(True)
-            if isinstance(w, ColorButton):
-                w.set_rgba(values[key])
-            else:
-                w.setValue(float(values[key]))
-            w.blockSignals(False)
+        show_material(self.material_form, self.material_rows, values)
 
     def after_refresh(self) -> None:
         self._show_material()
@@ -768,6 +781,20 @@ class GeometryPage(Page):
                               "Needs gmsh: pip install isoblend[step].")
         form.addRow(self.step_hint)
         self.box.addWidget(frame)
+
+        self.material_card, form = card("Material options", "geometry-material")
+        self.material_form = form
+        self.material_object = combo([])
+        self.material_object.currentIndexChanged.connect(lambda _: self._show_material())
+        form.addRow("Object", self.material_object)
+        self.material_rows = material_editors(form, GEOMETRY_PARAMETERS, self._material_option)
+        reset, share = QPushButton("Reset"), QPushButton("Apply to all with this display")
+        reset.setToolTip("Restore the original values of this display")
+        reset.clicked.connect(self._reset_material)
+        share.clicked.connect(self._share_material)
+        form.addRow(row(reset, share))
+        form.addRow(hint("Not visible in the preview; use Quick render to judge the material."))
+        self.box.addWidget(self.material_card)
         self.finish()
 
     def after_refresh(self) -> None:
@@ -829,6 +856,73 @@ class GeometryPage(Page):
         self.step_hint.setVisible(True)
         if not gmsh_available():
             self.step_hint.setText("STEP import needs gmsh, which is not installed: pip install isoblend[step]")
+        self._fill_objects()
+
+    # --- material ---
+
+    def _objects(self) -> list[tuple[str, tuple, str]]:
+        """(label, key, display) of the visible boundaries and CAD files."""
+        from isoblend.geometry.boundaries import default_display
+
+        geo = self.raw.get("geometry", {})
+        styles = geo.get("boundaries", {})
+        out = [(b.name, ("boundary", b.name), styles.get(b.name, {}).get("display", default_display(b)))
+               for b in self.window.boundaries()[0]]
+        out += [(Path(st.get("path", "")).name, ("step", i), st.get("display", "glass"))
+                for i, st in enumerate(geo.get("step", []))]
+        return [o for o in out if o[2] != "empty"]
+
+    def _fill_objects(self) -> None:
+        w, objects = self.material_object, self._objects()
+        chosen = w.currentData()
+        w.blockSignals(True)
+        w.clear()
+        for name, key, display in objects:
+            w.addItem(f"{name}  ({DISPLAY_LABELS[display]})", (key, display))
+            if chosen is not None and chosen[0] == key:
+                w.setCurrentIndex(w.count() - 1)
+        w.blockSignals(False)
+        self.material_card.setVisible(bool(objects))
+        self._show_material()
+
+    def _object_style(self, key: tuple, create: bool = False) -> dict:
+        """The part of the config that styles an object ({} if it has none yet)."""
+        kind, which = key
+        if kind == "step":
+            return self.raw["geometry"]["step"][which]
+        if create:
+            return self._own_style(which)
+        return self.raw.get("geometry", {}).get("boundaries", {}).get(which, {})
+
+    def _show_material(self) -> None:
+        if self.material_object.currentData() is None:
+            return
+        key, display = self.material_object.currentData()
+        st = self._object_style(key)
+        show_material(self.material_form, self.material_rows,
+                      geometry_material(display, st.get("material"), st.get("roughness")))
+
+    def _material_option(self, name: str, value) -> None:
+        st = self._object_style(self.material_object.currentData()[0], create=True)
+        st["material"] = {**(st.get("material") or {}), name: value}
+        self.changed.emit(f"geometry.material.{name}")
+
+    def _reset_material(self) -> None:
+        st = self._object_style(self.material_object.currentData()[0])
+        st.pop("material", None)
+        st.pop("roughness", None)
+        self._show_material()
+        self.changed.emit("geometry.material")
+
+    def _share_material(self) -> None:
+        """Give all objects with the same display the values shown."""
+        key, display = self.material_object.currentData()
+        st = self._object_style(key)
+        values = geometry_material(display, st.get("material"), st.get("roughness"))
+        for _, other, d in self._objects():
+            if d == display:
+                self._object_style(other, create=True)["material"] = dict(values)
+        self.changed.emit("geometry.material")
 
     def _show_sector(self) -> None:
         self.sector.setVisible(state.get(self.raw, "coordinates.system") == "cylindrical")
@@ -848,16 +942,24 @@ class GeometryPage(Page):
         self._show_sector()
         self.changed.emit("geometry.theta_range_deg")
 
-    def _style(self, name: str, key: str, value) -> None:
+    def _own_style(self, name: str) -> dict:
+        """The style of a boundary in the config, added with its default display if missing."""
         styles = self.raw.setdefault("geometry", {}).setdefault("boundaries", {})
         if name not in styles:
             from isoblend.geometry.boundaries import default_display
 
             b = next(b for b in self.window.boundaries()[0] if b.name == name)
             styles[name] = {"display": default_display(b)}
-        styles[name][key] = value
-        if key == "display" and value == "solid_grid" and self.grid.value():
-            styles[name]["grid_spacing"] = self.grid.value()
+        return styles[name]
+
+    def _style(self, name: str, key: str, value) -> None:
+        st = self._own_style(name)
+        st[key] = value
+        if key == "display":
+            st.pop("material", None)               # a new display starts with its own values
+            if value == "solid_grid" and self.grid.value():
+                st["grid_spacing"] = self.grid.value()
+            self._fill_objects()
         self.changed.emit(f"geometry.boundaries.{name}.{key}")
 
     def _grid_spacing(self) -> None:
@@ -870,7 +972,11 @@ class GeometryPage(Page):
         self.changed.emit("geometry.boundaries")
 
     def _step(self, r: int, key: str, value) -> None:
-        self.raw["geometry"]["step"][r][key] = value
+        st = self.raw["geometry"]["step"][r]
+        st[key] = value
+        if key == "display":
+            st.pop("material", None)
+            self._fill_objects()
         self.changed.emit(f"geometry.step.{r}.{key}")
 
     def _add_step(self) -> None:

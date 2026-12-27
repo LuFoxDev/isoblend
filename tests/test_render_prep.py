@@ -16,6 +16,7 @@ from isoblend.scene_math import (
     from_blender,
     rotation,
     rotation_from_view,
+    same_view,
     to_blender,
     view_from_rotation,
 )
@@ -111,3 +112,25 @@ def test_rotation_roundtrip(rot):
     again = rotation_from_view(back, up)
     assert np.allclose(view_from_rotation(again), (back, up))
     assert np.allclose([(a - b + 180) % 360 for a, b in zip(again, rot, strict=True)], 180)
+
+
+def test_same_view():
+    a = {"location": [0, 0, 10.0], "target": [0, 0, 0], "up": [0, 1, 0], "ortho_scale": None, "fov_deg": 30.0}
+    assert same_view(a, {**a, "target": [0, 0, 5], "up": [0, 1, 0.5]})          # same image
+    for change in ({"location": [0.5, 0, 10]}, {"location": [0, 0, 11]}, {"target": [0.5, 0, 0]},
+                   {"up": [0.1, 1, 0]}, {"fov_deg": 31.0}, {"ortho_scale": 5.0}):
+        assert not same_view(a, {**a, **change}), change
+    o = {**a, "ortho_scale": 5.0}
+    assert same_view(o, {**o, "location": [0, 0, 20], "fov_deg": None})          # distance has no effect
+    assert not same_view(o, {**o, "ortho_scale": 5.1})
+    assert not same_view(o, {**o, "location": [1, 0, 10], "target": [1, 0, 0]})
+
+
+@pytest.mark.parametrize("material, message", [
+    ({"rougness": 0.1}, "rougness"), ({"roughness": "a"}, "number"), ([1], "object")])
+def test_geometry_material_validation(material, message):
+    base = {"source": {"path": "a.vtu"}, "isosurfaces": [{"field": "u"}]}
+    for geo in ({"boundaries": {"wall": {"material": material}}},
+                {"step": [{"path": "a.step", "material": material}]}):
+        with pytest.raises(ConfigError, match=message):
+            config_from_dict({**base, "geometry": geo})

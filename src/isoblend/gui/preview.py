@@ -6,6 +6,7 @@ import math
 
 import numpy as np
 import pyvista as pv
+from PySide6.QtCore import QTimer, Signal
 from pyvistaqt import QtInteractor
 
 from isoblend.config import CameraConfig
@@ -33,6 +34,8 @@ def blender_fov(view_angle: float, width: int, height: int) -> float:
 
 
 class Preview(QtInteractor):
+    view_moved = Signal()          # the camera changed (at most every 100 ms)
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.set_background("#e9ecf1")
@@ -43,6 +46,15 @@ class Preview(QtInteractor):
         self._geometry = None
         self._names: list[str] = []
         self.render_size = (1920, 1080)
+        self._moved = QTimer(self)
+        self._moved.setSingleShot(True)
+        self._moved.setInterval(100)
+        self._moved.timeout.connect(self.view_moved)
+        self.camera.AddObserver("ModifiedEvent", self._camera_modified)
+
+    def _camera_modified(self, *_) -> None:
+        if not self._moved.isActive():
+            self._moved.start()
 
     def set_theme(self, dark: bool) -> None:
         self.set_background("#101216" if dark else "#e9ecf1")
@@ -111,6 +123,11 @@ class Preview(QtInteractor):
         self.reset_camera_clipping_range()
         self._has_view = True
         self.render()
+
+    def shown_view(self) -> dict:
+        """The current view, in the form isoblend.scene_math.same_view compares."""
+        cam = self.physical_camera()
+        return {"ortho_scale": None, "fov_deg": None, **cam}
 
     def physical_camera(self) -> dict:
         c = self.camera

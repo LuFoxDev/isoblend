@@ -48,7 +48,13 @@ def _data_key(raw: dict) -> str:
 
 
 def _geo_key(raw: dict) -> str:
-    keep = {k: raw.get(k) for k in ("geometry", "coordinates", "sampling", "sources")}
+    """Everything that changes the geometry shown in the preview; materials do not."""
+    keep = {k: raw.get(k) for k in ("coordinates", "sampling", "sources")}
+    geo = dict(raw.get("geometry") or {})
+    geo["boundaries"] = {n: {k: v for k, v in st.items() if k != "material"}
+                         for n, st in (geo.get("boundaries") or {}).items()}
+    geo["step"] = [{k: v for k, v in st.items() if k != "material"} for st in geo.get("step") or []]
+    keep["geometry"] = geo
     return json.dumps(keep, sort_keys=True, default=str)
 
 
