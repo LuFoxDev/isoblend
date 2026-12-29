@@ -8,6 +8,15 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/LuFoxDev/isoblend/actions/workflows/ci.yml"><img src="https://github.com/LuFoxDev/isoblend/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://lufoxdev.github.io/isoblend/"><img src="https://img.shields.io/badge/docs-website-1f3fd6" alt="Documentation website"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--or--later-blue" alt="License: GPL-3.0-or-later"></a>
+  <a href="https://www.python.org"><img src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11 or newer"></a>
+  <a href="https://www.blender.org"><img src="https://img.shields.io/badge/blender-4.2%2B-E87D0D?logo=blender&amp;logoColor=white" alt="Blender 4.2 or newer"></a>
+</p>
+
+<p align="center">
+  <b><a href="https://lufoxdev.github.io/isoblend/">Website</a></b> |
   <b><a href="docs/INSTALLATION.md">Installation</a></b> |
   <b><a href="docs/gallery/README.md">Gallery</a></b> |
   <b><a href="docs/TUTORIALS.md">Tutorials</a></b> |
