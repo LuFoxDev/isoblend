@@ -1,7 +1,7 @@
 """
 Sample one field of a source onto a 3D grid as the complex amplitude Q.
 
-Expansion conventions (see docs/CONVENTIONS.md):
+Expansion conventions:
     cartesian3d               Q = q̂(x, y, z)
     cartesian2d, travelling   Q = q̂(x, y) e^{iβz}
     cartesian2d, standing     Q = q̂ cos(βz)        (spanwise component: i q̂ sin(βz))

@@ -23,7 +23,7 @@ or run FELiCS, because the results are included.
 
 1. **[Download the test case as a ZIP file](https://gitlab.com/felics-group/felics-tests/-/archive/development/felics-tests-development.zip?path=cases/PVC_FUEL_INJECTOR)**
    (about 10 MB).
-2. Extract the ZIP file. On Windows, right-click it and choose *Extract All*.
+2. Unzip it.
 
 All test cases are in the
 [felics-tests repository](https://gitlab.com/felics-group/felics-tests/-/tree/development/cases)
@@ -47,7 +47,7 @@ Keep the folder as it is: isoblend finds the other files from the location of th
 ## 1. Start the GUI
 
 Double-click the **isoblend** shortcut on your desktop. If you installed isoblend step by
-step, switch the virtual environment on (see [Next time](../INSTALLATION.md#next-time)) and
+step, switch the virtual environment on (see [Run isoblend](../INSTALLATION.md#run-isoblend)) and
 run:
 
 ```bash

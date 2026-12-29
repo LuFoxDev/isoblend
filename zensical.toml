@@ -7,6 +7,7 @@ repo_name = "LuFoxDev/isoblend"
 nav = [
   { "Home" = "index.md" },
   { "Installation" = "INSTALLATION.md" },
+  { "Gallery" = "gallery/README.md" },
   { "Tutorials" = [
     { "Overview" = "TUTORIALS.md" },
     { "Animate an eigenmode" = "tutorials/01-cylindrical-eigenmode.md" },
@@ -14,7 +15,6 @@ nav = [
   { "Reference" = [
     { "User Guide" = "USER_GUIDE.md" },
     { "Command line and Python" = "COMMAND_LINE.md" },
-    { "Conventions" = "CONVENTIONS.md" },
   ] },
 ]
 

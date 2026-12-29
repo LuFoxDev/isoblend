@@ -2,7 +2,7 @@
 
 Everything the GUI does also works without it: describe the scene in a JSON file, the
 *config*, and render it from a terminal. If you installed isoblend, but `isoblend` is not
-found, switch the virtual environment on, see [Next time](INSTALLATION.md#next-time).
+found, switch the virtual environment on, see [Run isoblend](INSTALLATION.md#run-isoblend).
 
 ## Commands
 
@@ -77,8 +77,7 @@ source ─► field ─► expansion ─► sampling ─► quantity ─► isos
 | **Isosurfaces** | `single`, `dual` (±), `multi` levels; relative (× max\|q̂\|) or absolute; any number of layers, e.g. resolvent response + forcing |
 
 isoblend computes the isosurfaces in its own Python and streams them to a
-Blender subprocess frame by frame. Amplitudes, the phase reference and the axes
-are defined in [Conventions](CONVENTIONS.md).
+Blender subprocess frame by frame.
 
 ## Python API
 

@@ -9,15 +9,24 @@
 
 <p align="center">
   <b><a href="docs/INSTALLATION.md">Installation</a></b> ·
+  <b><a href="docs/gallery/README.md">Gallery</a></b> ·
   <b><a href="docs/TUTORIALS.md">Tutorials</a></b> ·
   <b><a href="docs/USER_GUIDE.md">User Guide</a></b> ·
   <b><a href="docs/COMMAND_LINE.md">Command line</a></b>
 </p>
 
-<p align="center">
-  <img src="docs/assets/demo.gif" alt="Isosurface animation of turbulent flame" height="200">
-  <a href="docs/tutorials/01-cylindrical-eigenmode.md"><img src="docs/assets/cylindrical_eigenmode.gif" alt="Animation of an m = 1 eigenmode in a fuel injector" height="200"></a>
-</p>
+<table>
+  <tr>
+    <td align="center" width="60%"><img src="docs/assets/demo.gif" alt="Animated response mode of a turbulent flame"></td>
+    <td align="center" width="40%"><a href="docs/tutorials/01-cylindrical-eigenmode.md"><img src="docs/assets/cylindrical_eigenmode.gif" alt="Animated eigenmode of a fuel injector"></a></td>
+  </tr>
+  <tr>
+    <td valign="top">Response Mode of an Input-Output Analysis (ux component, azimuthal wavenumber m=0) of a turbulent flame (<a href="https://gitlab.com/felics-group/felics-tests/-/tree/development/cases/TURB_FLAME">FELiCS test-case</a>)</td>
+    <td valign="top">Eigenmode (ur component, azimuthal wavenumber m=1) of a fuel injector geometry showing a precessing vortex core (<a href="https://gitlab.com/felics-group/felics-tests/-/tree/development/cases/PVC_FUEL_INJECTOR">FELiCS test-case</a>)</td>
+  </tr>
+</table>
+
+More examples are in the [gallery](docs/gallery/README.md).
 
 ## What you can use it for
 
@@ -42,8 +51,8 @@ and render from the command line. You don't need to know Blender.
 
 1. **Install isoblend.** On Windows,
    [download the ZIP file](https://github.com/LuFoxDev/isoblend/archive/refs/heads/main.zip),
-   extract it and double-click `install.bat`. For Linux, macOS and all details, see
-   [Installation](docs/INSTALLATION.md).
+   unzip it and double-click `install.bat`. For the manual installation, see
+   [Installation](docs/INSTALLATION.md). Linux and macOS are **not yet tested**.
 2. **Start the GUI** with the desktop shortcut, or with `isoblend gui` in a terminal.
 3. **Open a data file**, go through the pages on the left, and click *Quick render* for a
    fast test or *Render* for the final result.
@@ -56,11 +65,11 @@ screenshots and includes the data.
 
 | Guide | What is in it |
 |---|---|
-| [Installation](docs/INSTALLATION.md) | Windows, Linux and macOS, and help if something goes wrong |
+| [Installation](docs/INSTALLATION.md) | install and run isoblend, and help if something goes wrong |
+| [Gallery](docs/gallery/README.md) | images and videos made with isoblend |
 | [Tutorials](docs/TUTORIALS.md) | step-by-step guides with screenshots |
 | [User Guide](docs/USER_GUIDE.md) | every setting, in the GUI and in the config file |
 | [Command line and Python](docs/COMMAND_LINE.md) | commands, a first config, render output, how it works, Python API |
-| [Conventions](docs/CONVENTIONS.md) | definitions of amplitudes, phase and axes |
 
 ## Development
 

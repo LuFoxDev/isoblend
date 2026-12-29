@@ -29,6 +29,12 @@ Before you commit, check all links with `zensical build --clean --strict`.
   website number them differently.
 - **Notes:** use a normal quote (`> `). The website does not know `> [!NOTE]`.
 
+## Adding to the gallery
+
+The gallery is in [docs/gallery](../docs/gallery). Put the image into its `images` folder and
+copy the block described at the top of its `README.md`. GIFs play on GitHub and on the
+website; for an `.mp4`, use a still image that links to the video.
+
 ## Publishing
 
 The website is published only while the repository is public. In the settings of the

@@ -33,7 +33,9 @@
   /* the renders have a white background, so this band is white in both themes */
   .home .renders{background:#fff;color:#14161a;border-block:1px solid var(--line)}
   .home .renders a{color:#1f3fd6}
-  .home .renders>div{display:grid;grid-template-columns:minmax(0,1.78fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+  .home .renders>div{display:grid;grid-template-columns:minmax(0,1.78fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:start}
+  .home .renders .more{margin-top:28px;font-weight:600}
+  .home figure{margin:0}
   .home figcaption{margin-top:14px;font-size:15px}
 
   .home dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(28px,5vw,72px)}
@@ -85,15 +87,16 @@
 
   <section class="renders"><div>
     <figure>
-      <img src="{{ 'assets/demo.gif' | url }}" width="800" height="450" alt="Animated red and blue isosurfaces inside a cut-open wall">
-      <figcaption>Isosurfaces of a turbulent flame.</figcaption>
+      <img src="{{ 'assets/demo.gif' | url }}" width="800" height="450" alt="Animated response mode of a turbulent flame">
+      <figcaption>Response Mode of an Input-Output Analysis (ux component, azimuthal wavenumber m=0) of a turbulent flame (<a href="https://gitlab.com/felics-group/felics-tests/-/tree/development/cases/TURB_FLAME">FELiCS test-case</a>)</figcaption>
     </figure>
     <figure>
-      <img src="{{ 'assets/cylindrical_eigenmode.gif' | url }}" width="536" height="534" alt="Animated helical eigenmode behind a fuel injector">
-      <figcaption>Eigenmode with m = 1 in a fuel injector.
-        <a href="{{ 'tutorials/01-cylindrical-eigenmode/' | url }}">Make this one yourself</a></figcaption>
+      <a href="{{ 'tutorials/01-cylindrical-eigenmode/' | url }}" title="Tutorial: make this animation"><img src="{{ 'assets/cylindrical_eigenmode.gif' | url }}" width="536" height="534" alt="Animated eigenmode of a fuel injector, links to the tutorial"></a>
+      <figcaption>Eigenmode (ur component, azimuthal wavenumber m=1) of a fuel injector geometry showing a precessing vortex core (<a href="https://gitlab.com/felics-group/felics-tests/-/tree/development/cases/PVC_FUEL_INJECTOR">FELiCS test-case</a>)</figcaption>
     </figure>
-  </div></section>
+  </div>
+  <p class="more"><a href="{{ 'gallery/' | url }}">See more in the gallery</a></p>
+  </section>
 
   <section>
     <h2>What you can use it for</h2>
@@ -125,11 +128,11 @@
   <section class="guides">
     <h2>Documentation</h2>
     <div>
-      <a href="{{ 'INSTALLATION/' | url }}"><b>Installation</b><span>Windows, Linux and macOS, and help if something goes wrong</span></a>
+      <a href="{{ 'INSTALLATION/' | url }}"><b>Installation</b><span>Install and run isoblend on Windows. Linux and macOS are not yet tested</span></a>
+      <a href="{{ 'gallery/' | url }}"><b>Gallery</b><span>Images and videos made with isoblend</span></a>
       <a href="{{ 'TUTORIALS/' | url }}"><b>Tutorials</b><span>Step-by-step guides with screenshots</span></a>
       <a href="{{ 'USER_GUIDE/' | url }}"><b>User Guide</b><span>Every setting, in the GUI and in the config file</span></a>
       <a href="{{ 'COMMAND_LINE/' | url }}"><b>Command line and Python</b><span>Commands, a first config, render output and the Python API</span></a>
-      <a href="{{ 'CONVENTIONS/' | url }}"><b>Conventions</b><span>Definitions of amplitudes, phase and axes</span></a>
     </div>
     <p class="note">isoblend is free software under the GPL-3.0-or-later. If you use it for a paper, a talk or a
       website, please acknowledge <a href="https://github.com/LuFoxDev/isoblend">the repository</a>.</p>
