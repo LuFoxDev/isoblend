@@ -8,10 +8,10 @@
 </p>
 
 <p align="center">
-  <b><a href="docs/INSTALLATION.md">Installation</a></b> ·
-  <b><a href="docs/gallery/README.md">Gallery</a></b> ·
-  <b><a href="docs/TUTORIALS.md">Tutorials</a></b> ·
-  <b><a href="docs/USER_GUIDE.md">User Guide</a></b> ·
+  <b><a href="docs/INSTALLATION.md">Installation</a></b> |
+  <b><a href="docs/gallery/README.md">Gallery</a></b> |
+  <b><a href="docs/TUTORIALS.md">Tutorials</a></b> |
+  <b><a href="docs/USER_GUIDE.md">User Guide</a></b> |
   <b><a href="docs/COMMAND_LINE.md">Command line</a></b>
 </p>
 
@@ -91,6 +91,11 @@ shows the change at the next click. To work on the documentation website, see
 
 If you use isoblend to create an image or video, for example for a paper, a talk
 or on a website, I kindly ask you to acknowledge this repository.
+
+## AI statement
+
+isoblend was developed with the help of AI: Claude Opus 5.5 and Claude Opus 5.6 from
+Anthropic were used for the code and the documentation.
 
 ## License
 

@@ -21,3 +21,18 @@ Caption: what is shown, which component, which case, and a link to the study.
 Stationary Eigenmode (ux component) of a tri-global LSA of a backward-facing ramp geometry
 with a turbulent separation bubble. Study available in
 [arXiv:2612.24406](https://arxiv.org/abs/2612.24406).
+
+## Turbulent flame
+
+![Animated response mode of a turbulent flame](../assets/demo.gif)
+
+Response Mode of an Input-Output Analysis (ux component, azimuthal wavenumber m=0) of a
+turbulent flame ([FELiCS test-case](https://gitlab.com/felics-group/felics-tests/-/tree/development/cases/TURB_FLAME)).
+
+## Fuel injector
+
+![Animated eigenmode of a fuel injector](../assets/cylindrical_eigenmode.gif)
+
+Eigenmode (ur component, azimuthal wavenumber m=1) of a fuel injector geometry showing a
+precessing vortex core ([FELiCS test-case](https://gitlab.com/felics-group/felics-tests/-/tree/development/cases/PVC_FUEL_INJECTOR)).
+The [first tutorial](../tutorials/01-cylindrical-eigenmode.md) shows how to make this animation.
