@@ -9,6 +9,9 @@ Edit the texts freely; the GUI reads the file again at every click on "?".
 Keep the {#key} of each box: the GUI finds the text by it (see card("...", "key")
 in src/isoblend/gui/pages.py). `pytest tests/test_help.py` reports options
 without a text.
+
+docs/USER_GUIDE.md repeats these texts: change them there too.
+`pytest tests/test_user_guide.py` reports differences.
 -->
 
 # Data
@@ -114,7 +117,7 @@ Spanwise wavenumber; the wavelength is 2π/β. In a FELiCS settings file this is
 ### Wave
 
 - **travelling e^{iβz}**: one oblique wave. During the animation the structures also move along z.
-- **standing cos βz**: the sum of the waves +β and −β. The structures stay in place along z. The spanwise velocity (`uz`, `w`) follows i·sin βz instead of cos βz.
+- **standing cos βz**: the sum of the waves +β and −β. The structures stay in place along z. The spanwise velocity (`uz`, `w`) follows i sin βz instead of cos βz.
 
 ### Periods in z
 

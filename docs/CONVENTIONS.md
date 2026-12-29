@@ -34,8 +34,8 @@ The spatial factor of the expansion is applied once to Q; it never depends on t.
 * **`cartesian2d`, standing** — the average of the ±β waves, where the
   spanwise velocity component (`spanwise_components`, default `uz`, `w`)
   changes sign in the reflected wave:
-  * ordinary components: `Q = q̂ · cos(βz)`
-  * spanwise components: `Q = i · q̂ · sin(βz)`
+    * ordinary components: `Q = q̂ · cos(βz)`
+    * spanwise components: `Q = i · q̂ · sin(βz)`
 * **`cylindrical`** — the mode lives on the meridional half-plane (x, r ≥ 0)
   and `Q(x, r, θ) = q̂(x, r) · e^{imθ}`. Vector components stay cylindrical
   (u_x, u_r, u_θ).
