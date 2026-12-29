@@ -1,0 +1,138 @@
+{#- Landing page of the website. The guides are the Markdown files in docs/. -#}
+{% extends "main.html" %}
+
+{% block extrahead %}
+<style>
+  .md-main__inner{margin:0;max-width:none;display:block}
+  .home{--red:#c93a1c;--blue:#1f3fd6;--line:#d9dbe0;--soft:#5a606b;color:#14161a;background:#fff;
+    font-size:16px;line-height:1.55}
+  [data-md-color-scheme=slate] .home{--red:#ff7a55;--blue:#93a7ff;--line:#33363e;--soft:#a9afba;
+    color:#eef0f4;background:#101216}
+  .home *{box-sizing:border-box;min-width:0}
+  .home section{padding:clamp(36px,5vw,72px) max(5vw,16px)}
+  .home section>*{max-width:1160px;margin-inline:auto}
+  .home h1,.home h2,.home h3,.home p,.home ol,.home dl,.home figure{margin-block:0}
+  .home h1{font-size:clamp(32px,4.6vw,52px);line-height:1.06;letter-spacing:-.02em;font-weight:700;text-wrap:balance}
+  .home h2{font-size:clamp(25px,3vw,34px);line-height:1.15;letter-spacing:-.015em;font-weight:700;margin-bottom:28px}
+  .home h3{font-size:18px;line-height:1.3;font-weight:650}
+  .home a{color:var(--blue);text-decoration:underline;text-underline-offset:3px}
+  .home a:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+  .home img{display:block;max-width:100%;height:auto}
+
+  .home .hero{padding-block:clamp(20px,3vw,44px)}
+  .home .hero>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,64px);align-items:center}
+  .home .hero p{font-size:18px;margin:20px 0 28px;max-width:34em}
+  .home .hero img{width:100%}
+  .home .go{display:flex;flex-wrap:wrap;gap:12px}
+  .home .go a{display:inline-flex;align-items:center;min-height:46px;padding:0 20px;border-radius:8px;
+    border:1.5px solid currentColor;font-weight:600;color:inherit;text-decoration:none}
+  .home .go a:first-child{background:#1f3fd6;border-color:#1f3fd6;color:#fff}
+  .home .go a:first-child:hover{background:#17309f}
+  .home .go a+a:hover{color:var(--blue)}
+
+  /* the renders have a white background, so this band is white in both themes */
+  .home .renders{background:#fff;color:#14161a;border-block:1px solid var(--line)}
+  .home .renders a{color:#1f3fd6}
+  .home .renders>div{display:grid;grid-template-columns:minmax(0,1.78fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:end}
+  .home figcaption{margin-top:14px;font-size:15px}
+
+  .home dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(28px,5vw,72px)}
+  .home dt{font-size:18px;font-weight:650}
+  .home dd{margin:4px 0 0;color:var(--soft)}
+  .home .formats{margin-top:36px;padding-top:20px;border-top:1px solid var(--line)}
+
+  .home .start{background:#1c2f9e;color:#fff}
+  [data-md-color-scheme=slate] .home .start{background:#18246b}
+  .home .start a{color:#fff}
+  .home .start ol{list-style:none;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(20px,3vw,44px)}
+  .home .start li{border-top:3px solid #ff7a55;padding-top:14px}
+  .home .start p{margin-top:6px}
+  .home code{font-size:.92em}
+
+  .home .guides div{border-top:1px solid var(--line)}
+  .home .guides div a{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:4px 24px;padding:16px 0;
+    border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+  .home .guides b{font-size:18px;font-weight:650;color:var(--blue)}
+  .home .guides a:hover b{text-decoration:underline;text-underline-offset:3px}
+  .home .guides span{color:var(--soft)}
+  .home .note{margin-top:28px;color:var(--soft)}
+
+  @media(max-width:700px){
+    .home .hero>div,.home .renders>div,.home dl,.home .start ol,.home .guides div a{grid-template-columns:minmax(0,1fr)}
+    .home .hero img{max-width:380px;margin-inline:auto}
+  }
+</style>
+{% endblock %}
+
+{% block container %}
+<div class="home" data-md-component="content">
+  <a id="__skip" tabindex="-1"></a>
+
+  <section class="hero"><div>
+    <div>
+      <h1>Ray-traced isosurfaces of flow modes and fields</h1>
+      <p>isoblend turns 2D and 3D simulation data into images and videos, rendered with
+        <a href="https://www.blender.org">Blender</a>. It was made for results from
+        <a href="https://gitlab.com/felics-group/FELiCS">FELiCS</a> and also works with other data.
+        You don't need to know Blender.</p>
+      <div class="go">
+        <a href="{{ 'INSTALLATION/' | url }}">Install isoblend</a>
+        <a href="{{ 'tutorials/01-cylindrical-eigenmode/' | url }}">Follow the first tutorial</a>
+      </div>
+    </div>
+    <img src="{{ 'assets/logo.png' | url }}" width="960" height="849" alt="The isoblend logo: red and blue isosurfaces behind metal letters">
+  </div></section>
+
+  <section class="renders"><div>
+    <figure>
+      <img src="{{ 'assets/demo.gif' | url }}" width="800" height="450" alt="Animated red and blue isosurfaces inside a cut-open wall">
+      <figcaption>Isosurfaces of a turbulent flame.</figcaption>
+    </figure>
+    <figure>
+      <img src="{{ 'assets/cylindrical_eigenmode.gif' | url }}" width="536" height="534" alt="Animated helical eigenmode behind a fuel injector">
+      <figcaption>Eigenmode with m = 1 in a fuel injector.
+        <a href="{{ 'tutorials/01-cylindrical-eigenmode/' | url }}">Make this one yourself</a></figcaption>
+    </figure>
+  </div></section>
+
+  <section>
+    <h2>What you can use it for</h2>
+    <dl>
+      <div><dt>Show flow modes in 3D</dt>
+        <dd>Linear stability modes and resolvent response/forcing pairs. Modes computed in 2D are extended
+          along the span (e<sup>iβz</sup>) or around the axis (e<sup>imθ</sup>).</dd></div>
+      <div><dt>Animate an oscillation</dt>
+        <dd>One period or more, as single images and a video.</dd></div>
+      <div><dt>Render any field</dt>
+        <dd>Isosurfaces of scalar and vector fields from a VTU file, for example a mean flow.</dd></div>
+      <div><dt>Place the flow in its geometry</dt>
+        <dd>Walls and bodies from the simulation mesh or a STEP file, as solid metal or glass.</dd></div>
+    </dl>
+    <p class="formats"><b>Reads</b> FELiCS modes (<code>.xmf</code>, <code>.h5</code>) and <code>.vtu</code>,
+      with gmsh <code>.msh</code> and STEP for the geometry.</p>
+  </section>
+
+  <section class="start">
+    <h2>From data to video</h2>
+    <ol>
+      <li><h3>Open your data</h3><p>Drop a file onto the window. For FELiCS cases, the coordinates, the mesh and
+        the boundaries are filled in for you.</p></li>
+      <li><h3>Adjust the scene</h3><p>Choose the field, its levels, the walls and the camera in a live 3D preview.</p></li>
+      <li><h3>Render</h3><p>Try it with a quick render, then start the final one. Blender runs in the background.</p></li>
+    </ol>
+  </section>
+
+  <section class="guides">
+    <h2>Documentation</h2>
+    <div>
+      <a href="{{ 'INSTALLATION/' | url }}"><b>Installation</b><span>Windows, Linux and macOS, and help if something goes wrong</span></a>
+      <a href="{{ 'TUTORIALS/' | url }}"><b>Tutorials</b><span>Step-by-step guides with screenshots</span></a>
+      <a href="{{ 'USER_GUIDE/' | url }}"><b>User Guide</b><span>Every setting, in the GUI and in the config file</span></a>
+      <a href="{{ 'COMMAND_LINE/' | url }}"><b>Command line and Python</b><span>Commands, a first config, render output and the Python API</span></a>
+      <a href="{{ 'CONVENTIONS/' | url }}"><b>Conventions</b><span>Definitions of amplitudes, phase and axes</span></a>
+    </div>
+    <p class="note">isoblend is free software under the GPL-3.0-or-later. If you use it for a paper, a talk or a
+      website, please acknowledge <a href="https://github.com/LuFoxDev/isoblend">the repository</a>.</p>
+  </section>
+</div>
+{% endblock %}

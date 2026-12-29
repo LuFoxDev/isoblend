@@ -9,3 +9,5 @@ dist/
 .env
 output/
 *.blend1
+site/
+.cache/
